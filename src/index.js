@@ -375,11 +375,14 @@ function firstImage(items) {
 }
 
 
-// Shopify's CDN can turn any photo into a 1000px JPG; WhatsApp takes JPG and PNG only (no WebP).
+// Shopify's CDN fits the photo, uncut, inside a wide 1.91:1 frame filled with Oscello lavender,
+// the shape WhatsApp shows template photos in, as a JPG (WhatsApp takes no WebP).
 function jpg(url) {
   try {
     const u = new URL(url);
-    u.searchParams.set('width', '1000');
+    u.searchParams.set('width', '1146');
+    u.searchParams.set('height', '600');
+    u.searchParams.set('pad_color', 'EFE3FC');
     u.searchParams.set('format', 'pjpg');
     return u.toString();
   } catch { return url; }
