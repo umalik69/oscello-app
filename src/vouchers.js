@@ -173,6 +173,19 @@ export function voucherPage(session) {
   .linkbox .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
   .wl{display:grid;gap:8px}.wl div{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;border-bottom:1px solid #f3eef9;padding:8px 0;font-size:14px}
   .wl small{grid-column:2;color:#8a7aa3;font-size:12px}
+  .stylegrid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+  @media(min-width:900px){.stylegrid{grid-template-columns:minmax(0,1fr) 360px}}
+  .chip.sw{display:inline-flex;align-items:center;gap:6px}.chip.sw i{width:14px;height:14px;border-radius:50%;border:1px solid #ccc;display:inline-block}
+  .chip.sw.on i{border-color:#fff}
+  .checks{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}.checks label{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;color:#24123D}
+  .checks input{width:auto}
+  .wa-bg{background:#E9DFD5;border-radius:16px;padding:14px}
+  .wa-bubble{background:#fff;border-radius:10px;padding:4px;max-width:330px;box-shadow:0 1px 1px rgba(0,0,0,.12);font-family:system-ui,sans-serif}
+  .wa-photo{border-radius:8px;overflow:hidden;aspect-ratio:1.91/1;background:#ddd}
+  .wa-photo img{width:100%;height:100%;object-fit:cover;display:block}
+  .wa-text{padding:8px 8px 2px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;color:#111}
+  .wa-foot{padding:0 8px 6px;font-size:12px;color:#8696a0}
+  .wa-btn{border-top:1px solid #eee;text-align:center;padding:10px;color:#027EB5;font-size:14px}
   .dot{width:9px;height:9px;border-radius:50%;margin-top:6px}.dot.ok{background:#1B7A3A}.dot.bad{background:#B3261E}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
@@ -245,6 +258,45 @@ export function voucherPage(session) {
       <label for="wato">Send to</label><input id="wato" inputmode="tel" placeholder="03xx xxxxxxx">
       <button type="button" class="go" id="wabtn">Send test message</button>
       <pre id="waout" hidden></pre>
+    </div>
+    <div class="card" id="stylecard" style="grid-column:1/-1;order:3"><h2>Message style</h2>
+      <p class="note" style="margin:-6px 0 4px">Changes here apply to every message from now on. The fixed words of the message are edited in WhatsApp Manager.</p>
+      <div class="stylegrid">
+        <div>
+          <label>Product photo</label>
+          <div class="chips" id="st-frame"><button type="button" class="chip" data-v="1">Whole photo in a frame</button><button type="button" class="chip" data-v="0">Fill (WhatsApp may crop)</button></div>
+          <div id="st-colorbox">
+            <label>Frame colour</label>
+            <div class="chips" id="st-color">
+              <button type="button" class="chip sw" data-v="EFE3FC"><i style="background:#EFE3FC"></i>Lavender</button>
+              <button type="button" class="chip sw" data-v="FFFFFF"><i style="background:#FFFFFF"></i>White</button>
+              <button type="button" class="chip sw" data-v="111111"><i style="background:#111111"></i>Black</button>
+              <button type="button" class="chip sw" data-v="4B2580"><i style="background:#4B2580"></i>Purple</button>
+              <button type="button" class="chip sw" data-v="F5F0E8"><i style="background:#F5F0E8"></i>Cream</button>
+            </div>
+            <div class="pxrow" style="grid-template-columns:auto 1fr"><input type="color" id="st-pick" value="#EFE3FC" style="width:48px;height:42px;padding:2px"><input id="st-hex" maxlength="7" placeholder="#EFE3FC"></div>
+          </div>
+          <label>Bold in the message</label>
+          <div class="checks" id="st-bold">
+            <label><input type="checkbox" data-k="name"> Customer name</label>
+            <label><input type="checkbox" data-k="order"> Order number</label>
+            <label><input type="checkbox" data-k="items"> Items</label>
+            <label><input type="checkbox" data-k="total"> Total</label>
+            <label><input type="checkbox" data-k="address"> Address</label>
+          </div>
+          <button type="button" class="go" id="st-save">Save style</button>
+          <p class="hint" id="st-msg" hidden></p>
+        </div>
+        <div>
+          <label>Preview</label>
+          <div class="wa-bg"><div class="wa-bubble">
+            <div class="wa-photo" id="pv-photo"><img id="pv-img" alt=""></div>
+            <div class="wa-text" id="pv-text"></div>
+            <div class="wa-foot">Team Oscello</div>
+            <div class="wa-btn">↗ Track your order</div>
+          </div></div>
+        </div>
+      </div>
     </div>
     <div class="card"><h2>Last messages</h2>
       <p class="note" style="margin:-6px 0 10px">Every new order gets the <b>order_tracking_link</b> message from the official WhatsApp API.</p>
@@ -377,6 +429,45 @@ export function voucherPage(session) {
     }).catch(function (e2) { out.textContent = e2.message; });
   });
   document.getElementById('tln').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('tlbtn').click(); } });
+  // ---- WhatsApp message style
+  var ST = null, SAMPLE = 'https://cdn.shopify.com/s/files/1/0726/9439/9219/files/Hb82151420065408cb68608d4aa3c647c1.jpg?v=1759869752';
+  var BODY = 'Assalam o Alaikum {1}, Oscello se order karne ka shukriya!\\n\\n*Order:* {2}\\n*Items:* {3}\\n*Total:* Rs {4} (delivery charges samait)\\n*Address:* {5}\\n\\nOrder confirm karne ke liye *Rs 100 Easypaisa* par bhej kar screenshot yahan share karein. Yeh Rs 100 aap ke bill se kam ho jayenge, baqi payment delivery par cash.\\n\\n*Easypaisa:* 0332 4101479\\n*Account name:* Usama Nadeem Khan\\n\\n*Apna address check kar lein.* Mukammal address mein yeh zaroori hai:\\n- Ghar / gali number\\n- Ilaqa / road\\n- Mashhoor jagah (landmark)\\n- Extra phone number\\n\\nAddress mein kami ho to yahan likh kar bhej dein, ya neeche button se khud theek kar lein.';
+  var SAMPLES = { 1: ['name', 'Mushtaq'], 2: ['order', '#8479'], 3: ['items', 'Winter Gloves (Grey) × 1'], 4: ['total', '999'], 5: ['address', 'Near Lepord Office, Swri Bazar, Buner'] };
+  function waFormat(t) { return esc(t).replace(/\\*([^*\\n]+)\\*/g, '<b>$1</b>'); }
+  function photo(st) {
+    var u = new URL(SAMPLE);
+    if (st.frame) { u.searchParams.set('width', '573'); u.searchParams.set('height', '300'); u.searchParams.set('pad_color', st.frameColor); }
+    else u.searchParams.set('width', '600');
+    u.searchParams.set('format', 'pjpg');
+    return u.toString();
+  }
+  function renderStyle() {
+    if (!ST) return;
+    document.querySelectorAll('#st-frame .chip').forEach(function (b) { b.classList.toggle('on', (b.dataset.v === '1') === ST.frame); });
+    document.getElementById('st-colorbox').hidden = !ST.frame;
+    document.querySelectorAll('#st-color .chip').forEach(function (b) { b.classList.toggle('on', b.dataset.v === ST.frameColor); });
+    document.getElementById('st-pick').value = '#' + ST.frameColor;
+    document.getElementById('st-hex').value = '#' + ST.frameColor;
+    document.querySelectorAll('#st-bold input').forEach(function (c) { c.checked = !!ST.bold[c.dataset.k]; });
+    document.getElementById('pv-img').src = photo(ST);
+    document.getElementById('pv-photo').style.background = ST.frame ? '#' + ST.frameColor : '#ddd';
+    var txt = BODY.replace(/\\{(\\d)\\}/g, function (m, n) { var s = SAMPLES[n]; return ST.bold[s[0]] ? '*' + s[1] + '*' : s[1]; });
+    document.getElementById('pv-text').innerHTML = waFormat(txt);
+  }
+  function setColor(hex) { hex = String(hex || '').replace('#', '').toUpperCase(); if (/^[0-9A-F]{6}$/.test(hex)) { ST.frameColor = hex; renderStyle(); } }
+  document.getElementById('st-frame').addEventListener('click', function (e) { var b = e.target.closest('.chip'); if (!b) return; ST.frame = b.dataset.v === '1'; renderStyle(); });
+  document.getElementById('st-color').addEventListener('click', function (e) { var b = e.target.closest('.chip'); if (b) setColor(b.dataset.v); });
+  document.getElementById('st-pick').addEventListener('input', function (e) { setColor(e.target.value); });
+  document.getElementById('st-hex').addEventListener('change', function (e) { setColor(e.target.value); });
+  document.getElementById('st-bold').addEventListener('change', function (e) { var c = e.target; if (c.dataset.k) { ST.bold[c.dataset.k] = c.checked; renderStyle(); } });
+  document.getElementById('st-save').addEventListener('click', function () {
+    var b = this, m = document.getElementById('st-msg');
+    b.disabled = true; m.hidden = false; m.className = 'hint'; m.textContent = 'Saving…';
+    api('/api/wa-settings', { method: 'POST', body: JSON.stringify(ST) }).then(function (j) {
+      ST = j.settings; renderStyle(); m.textContent = 'Saved. The next message uses this style.';
+    }).catch(function (e2) { m.className = 'hint bad'; m.textContent = e2.message; }).then(function () { b.disabled = false; });
+  });
+  api('/api/wa-settings').then(function (j) { ST = j.settings; renderStyle(); }).catch(function () {});
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   var LINES = { 'Unboxing video': 'Thank you for your unboxing video', 'Review video': 'Thank you for your review', 'Our mistake': 'Sorry for the trouble, this one is on us', 'Loyal customer': 'Thank you for shopping with us again' };
   function draw(v) {

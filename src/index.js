@@ -11,7 +11,7 @@ import {
 } from './lib.js';
 import { changeAddress, cors } from './address.js';
 import { trackingHistory } from './history.js';
-import { waReady, sendOrderMessage, lastMessages } from './whatsapp.js';
+import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings } from './whatsapp.js';
 import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
 const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
@@ -117,6 +117,10 @@ async function adminApi(request, env, url) {
       const p = await orderMessageParams(env, url.searchParams.get('n'));
       if (p.error) return json(p, 404);
       return json(await sendOrderMessage(env, url.searchParams.get('to'), p));
+    }
+    if (url.pathname === '/api/wa-settings') {
+      if (request.method === 'POST') return json({ settings: await saveWaSettings(env, await request.json()) });
+      return json({ settings: await getWaSettings(env) });
     }
     if (url.pathname === '/api/tracklink') {
       const p = await orderMessageParams(env, url.searchParams.get('n'));
@@ -369,24 +373,12 @@ async function orderImage(env, num) {
 function firstImage(items) {
   for (const li of items) {
     const url = li.image && li.image.url;
-    if (url) return jpg(url);
+    if (url) return url;
   }
   return '';
 }
 
 
-// Shopify's CDN fits the photo, uncut, inside a wide 1.91:1 frame filled with Oscello lavender,
-// the shape WhatsApp shows template photos in, as a JPG (WhatsApp takes no WebP).
-function jpg(url) {
-  try {
-    const u = new URL(url);
-    u.searchParams.set('width', '1146');
-    u.searchParams.set('height', '600');
-    u.searchParams.set('pad_color', 'EFE3FC');
-    u.searchParams.set('format', 'pjpg');
-    return u.toString();
-  } catch { return url; }
-}
 
 async function orderForHandle(env, orderId) {
   const d = await gql(env, `query($id: ID!) { order(id: $id) {

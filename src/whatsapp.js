@@ -8,8 +8,67 @@ export function waReady(env) {
   return !!(env.WA_TOKEN && env.WA_PHONE_NUMBER_ID && env.WA_TEMPLATE);
 }
 
+// Message style the owner can change in Oscello Helper → WhatsApp → Message style.
+export const WA_DEFAULTS = {
+  frame: true,            // true = whole photo inside a coloured frame; false = WhatsApp crops it
+  frameColor: 'EFE3FC',   // frame colour (hex, no #)
+  bold: { name: true, order: true, items: true, total: true, address: false },
+};
+
+export function cleanWaSettings(x) {
+  x = x || {};
+  const hex = String(x.frameColor || WA_DEFAULTS.frameColor).replace(/^#/, '').toUpperCase();
+  const b = x.bold || {};
+  const pick = (k) => (typeof b[k] === 'boolean' ? b[k] : WA_DEFAULTS.bold[k]);
+  return {
+    frame: typeof x.frame === 'boolean' ? x.frame : WA_DEFAULTS.frame,
+    frameColor: /^[0-9A-F]{6}$/.test(hex) ? hex : WA_DEFAULTS.frameColor,
+    bold: { name: pick('name'), order: pick('order'), items: pick('items'), total: pick('total'), address: pick('address') },
+  };
+}
+
+async function settingsTable(env) {
+  await env.DB.prepare('CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)').run();
+}
+
+export async function getWaSettings(env) {
+  try {
+    await settingsTable(env);
+    const row = await env.DB.prepare("SELECT value FROM app_settings WHERE key = 'wa_style'").bind().first();
+    return cleanWaSettings(row ? JSON.parse(row.value) : {});
+  } catch { return cleanWaSettings({}); }
+}
+
+export async function saveWaSettings(env, input) {
+  const v = cleanWaSettings(input);
+  await settingsTable(env);
+  await env.DB.prepare("INSERT INTO app_settings (key, value) VALUES ('wa_style', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .bind(JSON.stringify(v)).run();
+  return v;
+}
+
+// Shopify's CDN can fit the photo, uncut, inside a wide 1.91:1 frame (the shape WhatsApp shows
+// template photos in) and turn it into a JPG (WhatsApp takes no WebP).
+export function photoUrl(raw, st) {
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    ['width', 'height', 'pad_color', 'format', 'crop'].forEach((k) => u.searchParams.delete(k));
+    if (st && st.frame) {
+      u.searchParams.set('width', '1146');
+      u.searchParams.set('height', '600');
+      u.searchParams.set('pad_color', st.frameColor);
+    } else {
+      u.searchParams.set('width', '1000');
+    }
+    u.searchParams.set('format', 'pjpg');
+    return u.toString();
+  } catch { return raw; }
+}
+
 // Header: product photo. Body: {{1}} first name, {{2}} order number, {{3}} items, {{4}} total, {{5}} address.
-export function templateMessage(env, to, p) {
+export function templateMessage(env, to, p, st) {
+  st = st || cleanWaSettings({});
   // bold = WhatsApp's *text*; stars inside the value are removed so the bold can't break.
   const text = (v, max = 150, bold = false) => {
     let t = String(v || '-').replace(/\s*\n\s*/g, ', ').replace(/\s{2,}/g, ' ').trim();
@@ -19,9 +78,11 @@ export function templateMessage(env, to, p) {
     return { type: 'text', text: bold ? `*${t}*` : t };
   };
   const components = [];
-  if (env.WA_HEADER_IMAGE !== 'off' && p.image) components.push({ type: 'header', parameters: [{ type: 'image', image: { link: p.image } }] });
+  const img = p.image ? photoUrl(p.image, st) : '';
+  if (env.WA_HEADER_IMAGE !== 'off' && img) components.push({ type: 'header', parameters: [{ type: 'image', image: { link: img } }] });
+  const B = st.bold;
   components.push(
-    { type: 'body', parameters: [text(p.firstName || 'there', 40, true), text(p.order, 20, true), text(p.items, 120, true), text(p.total, 20, true), text(p.address, 150)] },
+    { type: 'body', parameters: [text(p.firstName || 'there', 40, B.name), text(p.order, 20, B.order), text(p.items, 120, B.items), text(p.total, 20, B.total), text(p.address, 150, B.address)] },
     { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: p.handle }] },
   );
   return {
@@ -50,7 +111,7 @@ export async function sendOrderMessage(env, phone, p) {
   const res = await fetch(`https://graph.facebook.com/${env.WA_API_VERSION || 'v23.0'}/${env.WA_PHONE_NUMBER_ID}/messages`, {
     method: 'POST',
     headers: { authorization: `Bearer ${env.WA_TOKEN}`, 'content-type': 'application/json' },
-    body: JSON.stringify(templateMessage(env, to, p)),
+    body: JSON.stringify(templateMessage(env, to, p, await getWaSettings(env))),
   });
   const j = await res.json().catch(() => ({}));
   const ok = res.ok && j.messages && j.messages[0];

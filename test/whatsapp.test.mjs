@@ -35,9 +35,22 @@ test('product photo goes in the header and long text is cut', () => {
   const m = templateMessage({ WA_TEMPLATE: 't' }, '923001234567',
     { firstName: 'A', order: '#1', items: 'x'.repeat(300), total: '1', address: 'y', handle: 'osc-1-aaaaaaaa', image: 'https://cdn.shopify.com/a.jpg?format=pjpg' });
   assert.equal(m.template.components[0].type, 'header');
-  assert.equal(m.template.components[0].parameters[0].image.link, 'https://cdn.shopify.com/a.jpg?format=pjpg');
+  assert.equal(m.template.components[0].parameters[0].image.link, 'https://cdn.shopify.com/a.jpg?width=1146&height=600&pad_color=EFE3FC&format=pjpg');
   assert.equal(m.template.components[1].parameters[2].text.length, 122);
   assert.equal(m.template.components[1].parameters[0].text, '*A*');
   const n = templateMessage({ WA_TEMPLATE: 't' }, '9230', { order: '#1', handle: 'h' });
   assert.equal(n.template.components[0].type, 'body');
+});
+
+test('message style: frame colour, no frame, and bold switches', async () => {
+  const { cleanWaSettings, photoUrl } = await import('../src/whatsapp.js');
+  const st = cleanWaSettings({ frame: true, frameColor: '#ffffff', bold: { name: false, address: true } });
+  assert.equal(st.frameColor, 'FFFFFF');
+  assert.equal(photoUrl('https://cdn.shopify.com/a.jpg?v=1', st), 'https://cdn.shopify.com/a.jpg?v=1&width=1146&height=600&pad_color=FFFFFF&format=pjpg');
+  assert.equal(photoUrl('https://cdn.shopify.com/a.jpg', cleanWaSettings({ frame: false })), 'https://cdn.shopify.com/a.jpg?width=1000&format=pjpg');
+  assert.equal(cleanWaSettings({ frameColor: 'zzz' }).frameColor, 'EFE3FC');
+  const m = templateMessage({ WA_TEMPLATE: 't' }, '92', { firstName: 'Ali', order: '#1', items: 'x', total: '5', address: 'Lahore', handle: 'h' }, st);
+  const ps = m.template.components[0].parameters;
+  assert.equal(ps[0].text, 'Ali');
+  assert.equal(ps[4].text, '*Lahore*');
 });
