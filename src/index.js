@@ -18,14 +18,15 @@ export default {
     const url = new URL(request.url);
     try {
       if (url.pathname === '/') return text('Oscello helper is running.');
-      if (url.pathname === '/auth') return startAuth(url, env);
-      if (url.pathname === '/auth/callback') return finishAuth(url, env);
-      if (url.pathname === '/webhooks' && request.method === 'POST') return webhook(request, env);
-      if (url.pathname === '/api/vouchers') return vouchersApi(request, env);
+      if (url.pathname === '/auth') return await startAuth(url, env);
+      if (url.pathname === '/auth/callback') return await finishAuth(url, env);
+      if (url.pathname === '/webhooks' && request.method === 'POST') return await webhook(request, env);
+      if (url.pathname === '/api/vouchers') return await vouchersApi(request, env);
       return text('Not found', 404);
     } catch (err) {
       console.error(err);
-      return text('Something went wrong', 500);
+      // Show the reason so it can be fixed quickly (no secrets are in these messages).
+      return text(`Something went wrong:\n${err && err.message ? err.message : err}`, 500);
     }
   },
 
@@ -132,7 +133,7 @@ async function finishAuth(url, env) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ client_id: env.SHOPIFY_CLIENT_ID, client_secret: env.SHOPIFY_CLIENT_SECRET, code: p.get('code'), expiring: 1 }),
   });
-  if (!res.ok) return text('Could not get access from Shopify.', 502);
+  if (!res.ok) return text(`Could not get access from Shopify (${res.status}): ${(await res.text()).slice(0, 300)}`, 502);
   await saveToken(env, shop, await res.json());
 
   const errors = await registerWebhooks(env, `${url.origin}/webhooks`);
@@ -145,10 +146,16 @@ async function finishAuth(url, env) {
 async function registerWebhooks(env, callbackUrl) {
   const errors = [];
   for (const topic of TOPICS) {
-    const d = await gql(env, `mutation($t: WebhookSubscriptionTopic!, $u: URL!) {
+    let d;
+    try {
+      d = await gql(env, `mutation($t: WebhookSubscriptionTopic!, $u: String!) {
       webhookSubscriptionCreate(topic: $t, webhookSubscription: { uri: $u, format: JSON }) {
         userErrors { message }
       } }`, { t: topic, u: callbackUrl });
+    } catch (err) {
+      errors.push(`${topic}: ${err.message}`);
+      continue;
+    }
     const ue = d.webhookSubscriptionCreate.userErrors;
     // "already taken" just means it was registered on an earlier install.
     ue.filter((e) => !/taken/i.test(e.message)).forEach((e) => errors.push(`${topic}: ${e.message}`));
@@ -202,8 +209,10 @@ async function gql(env, query, variables = {}) {
     headers: { 'content-type': 'application/json', 'X-Shopify-Access-Token': await token(env) },
     body: JSON.stringify({ query, variables }),
   });
-  const json = await res.json();
-  if (json.errors) throw new Error(JSON.stringify(json.errors));
+  const raw = await res.text();
+  let json;
+  try { json = JSON.parse(raw); } catch { throw new Error(`Shopify API ${res.status}: ${raw.slice(0, 300)}`); }
+  if (!res.ok || json.errors) throw new Error(`Shopify API ${res.status}: ${JSON.stringify(json.errors || json).slice(0, 500)}`);
   return json.data;
 }
 
