@@ -10,6 +10,7 @@ import {
   verifyWebhook, verifyQuery, validShop, makeSession, checkSession,
 } from './lib.js';
 import { changeAddress, cors } from './address.js';
+import { trackingHistory } from './history.js';
 import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
 const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
@@ -22,6 +23,12 @@ export default {
       if (url.pathname === '/auth') return await startAuth(url, env);
       if (url.pathname === '/auth/callback') return await finishAuth(url, env);
       if (url.pathname === '/webhooks' && request.method === 'POST') return await webhook(request, env);
+      if (url.pathname === '/track/history') {
+        try { return await trackingHistory(request, env, gql); } catch (err) {
+          console.error(err);
+          return new Response(JSON.stringify({ error: 'History is not available right now.' }), { status: 500, headers: { 'content-type': 'application/json', ...cors(request) } });
+        }
+      }
       if (url.pathname === '/track/address') {
         try { return await changeAddress(request, env, gql); } catch (err) {
           console.error(err);
