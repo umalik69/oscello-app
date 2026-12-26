@@ -1,0 +1,214 @@
+// Oscello helper app (Cloudflare Worker)
+// - Installs on the Oscello Shopify store (OAuth) and keeps the access token in D1.
+// - New order  -> creates its tracking page (order_tracker metaobject) and saves the link on the order.
+// - Fulfilled  -> marks the page "Dispatched" with courier, tracking number and live courier link.
+// - Cancelled  -> marks the page "Cancelled".
+// - Every 3 hours -> asks PostEx for dispatched parcels and marks delivered ones "Delivered".
+
+import {
+  trackHandle, orderPhone, orderItems, startStatus, courierUrl,
+  verifyWebhook, verifyQuery, validShop,
+} from './lib.js';
+
+const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    try {
+      if (url.pathname === '/') return text('Oscello helper is running.');
+      if (url.pathname === '/auth') return startAuth(url, env);
+      if (url.pathname === '/auth/callback') return finishAuth(url, env);
+      if (url.pathname === '/webhooks' && request.method === 'POST') return webhook(request, env);
+      return text('Not found', 404);
+    } catch (err) {
+      console.error(err);
+      return text('Something went wrong', 500);
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(refreshCouriers(env));
+  },
+};
+
+function text(body, status = 200) {
+  return new Response(body, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+}
+
+// ---------- Install (OAuth) ----------
+
+async function startAuth(url, env) {
+  const shop = url.searchParams.get('shop') || env.SHOP;
+  if (!validShop(shop) || shop !== env.SHOP) return text('This app is only for the Oscello store.', 403);
+  const state = crypto.randomUUID();
+  await env.DB.prepare('INSERT INTO oauth_states (state, created_at) VALUES (?, ?)').bind(state, new Date().toISOString()).run();
+  const redirect = `${url.origin}/auth/callback`;
+  const target = `https://${shop}/admin/oauth/authorize?client_id=${encodeURIComponent(env.SHOPIFY_CLIENT_ID)}` +
+    `&scope=${encodeURIComponent(env.SCOPES)}&redirect_uri=${encodeURIComponent(redirect)}&state=${state}`;
+  return Response.redirect(target, 302);
+}
+
+async function finishAuth(url, env) {
+  const p = url.searchParams;
+  const shop = p.get('shop');
+  if (!validShop(shop) || shop !== env.SHOP) return text('Wrong store.', 403);
+  if (!(await verifyQuery(p, env.SHOPIFY_CLIENT_SECRET))) return text('Signature check failed.', 401);
+  const row = await env.DB.prepare('SELECT state FROM oauth_states WHERE state = ?').bind(p.get('state')).first();
+  if (!row) return text('Install link expired. Open /auth again.', 401);
+  await env.DB.prepare('DELETE FROM oauth_states WHERE state = ?').bind(p.get('state')).run();
+
+  const res = await fetch(`https://${shop}/admin/oauth/access_token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ client_id: env.SHOPIFY_CLIENT_ID, client_secret: env.SHOPIFY_CLIENT_SECRET, code: p.get('code') }),
+  });
+  if (!res.ok) return text('Could not get access from Shopify.', 502);
+  const { access_token } = await res.json();
+  await env.DB.prepare('INSERT OR REPLACE INTO shops (shop, token, installed_at) VALUES (?, ?, ?)')
+    .bind(shop, access_token, new Date().toISOString()).run();
+
+  const errors = await registerWebhooks(env, `${url.origin}/webhooks`);
+  return text(errors.length ? `Installed, but some webhooks failed:\n${errors.join('\n')}` : 'Oscello helper installed. You can close this page.');
+}
+
+async function registerWebhooks(env, callbackUrl) {
+  const errors = [];
+  for (const topic of TOPICS) {
+    const d = await gql(env, `mutation($t: WebhookSubscriptionTopic!, $u: URL!) {
+      webhookSubscriptionCreate(topic: $t, webhookSubscription: { uri: $u, format: JSON }) {
+        userErrors { message }
+      } }`, { t: topic, u: callbackUrl });
+    const ue = d.webhookSubscriptionCreate.userErrors;
+    // "already taken" just means it was registered on an earlier install.
+    ue.filter((e) => !/taken/i.test(e.message)).forEach((e) => errors.push(`${topic}: ${e.message}`));
+  }
+  return errors;
+}
+
+// ---------- Shopify Admin API ----------
+
+async function token(env) {
+  const row = await env.DB.prepare('SELECT token FROM shops WHERE shop = ?').bind(env.SHOP).first();
+  if (!row) throw new Error('App is not installed yet. Open /auth first.');
+  return row.token;
+}
+
+async function gql(env, query, variables = {}) {
+  const res = await fetch(`https://${env.SHOP}/admin/api/${env.API_VERSION}/graphql.json`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'X-Shopify-Access-Token': await token(env) },
+    body: JSON.stringify({ query, variables }),
+  });
+  const json = await res.json();
+  if (json.errors) throw new Error(JSON.stringify(json.errors));
+  return json.data;
+}
+
+async function saveTracker(env, handle, fields) {
+  const list = Object.entries(fields)
+    .filter(([, v]) => v !== undefined && v !== null)
+    .map(([key, value]) => ({ key, value: String(value) }));
+  const d = await gql(env, `mutation($h: MetaobjectHandleInput!, $m: MetaobjectUpsertInput!) {
+    metaobjectUpsert(handle: $h, metaobject: $m) { metaobject { id } userErrors { field message } } }`,
+    { h: { type: 'order_tracker', handle }, m: { fields: list, capabilities: { publishable: { status: 'ACTIVE' } } } });
+  const ue = d.metaobjectUpsert.userErrors;
+  if (ue.length) throw new Error(`Tracker ${handle}: ${JSON.stringify(ue)}`);
+}
+
+async function setOrderLink(env, orderGid, link) {
+  const d = await gql(env, `mutation($m: [MetafieldsSetInput!]!) {
+    metafieldsSet(metafields: $m) { userErrors { field message } } }`,
+    { m: [{ ownerId: orderGid, namespace: 'custom', key: 'tracking_link', type: 'url', value: link }] });
+  const ue = d.metafieldsSet.userErrors;
+  if (ue.length) throw new Error(`Order link: ${JSON.stringify(ue)}`);
+}
+
+// ---------- Webhooks ----------
+
+async function webhook(request, env) {
+  const raw = await request.text();
+  const ok = await verifyWebhook(raw, request.headers.get('X-Shopify-Hmac-Sha256'), env.SHOPIFY_CLIENT_SECRET);
+  if (!ok) return text('Unauthorized', 401);
+  const topic = request.headers.get('X-Shopify-Topic');
+  const body = JSON.parse(raw || '{}');
+
+  if (topic === 'orders/create') await onOrderCreate(env, body);
+  else if (topic === 'fulfillments/create') await onFulfillment(env, body);
+  else if (topic === 'orders/cancelled') await onOrderCancelled(env, body);
+  // customers/data_request, customers/redact, shop/redact: this app keeps no customer data of its own.
+  return text('ok');
+}
+
+async function onOrderCreate(env, o) {
+  const handle = await trackHandle(o.order_number, orderPhone(o));
+  const ship = o.shipping_address || {};
+  await saveTracker(env, handle, {
+    order_name: o.name,
+    first_name: (o.customer && o.customer.first_name) || ship.first_name || '',
+    status: startStatus(o),
+    city: ship.city || '',
+    items: orderItems(o),
+  });
+  await setOrderLink(env, o.admin_graphql_api_id, env.TRACK_BASE + handle);
+}
+
+async function orderForHandle(env, orderId) {
+  const d = await gql(env, `query($id: ID!) { order(id: $id) {
+    name phone
+    shippingAddress { phone } billingAddress { phone }
+    customer { defaultPhoneNumber { phoneNumber } } } }`,
+    { id: `gid://shopify/Order/${orderId}` });
+  const o = d.order;
+  const phone = o.phone || (o.shippingAddress && o.shippingAddress.phone) || (o.billingAddress && o.billingAddress.phone) ||
+    (o.customer && o.customer.defaultPhoneNumber && o.customer.defaultPhoneNumber.phoneNumber) || '';
+  return { name: o.name, handle: await trackHandle(o.name, phone) };
+}
+
+async function onFulfillment(env, f) {
+  const { handle } = await orderForHandle(env, f.order_id);
+  const number = f.tracking_number || (f.tracking_numbers || [])[0] || '';
+  const company = f.tracking_company || '';
+  await saveTracker(env, handle, {
+    status: 'Dispatched',
+    courier: company,
+    courier_tracking: number,
+    courier_url: courierUrl(company, number, f.tracking_url || (f.tracking_urls || [])[0]) || undefined,
+  });
+}
+
+async function onOrderCancelled(env, o) {
+  const handle = await trackHandle(o.order_number, orderPhone(o));
+  await saveTracker(env, handle, { status: 'Cancelled' });
+}
+
+// ---------- Courier refresh (cron) ----------
+
+async function refreshCouriers(env) {
+  if (!env.POSTEX_TOKEN) return;
+  const d = await gql(env, `{ metaobjects(type: "order_tracker", first: 100, sortKey: "updated_at", reverse: true) {
+    nodes { handle status: field(key: "status") { value } courier: field(key: "courier") { value }
+            cn: field(key: "courier_tracking") { value } } } }`);
+  for (const m of d.metaobjects.nodes) {
+    const status = m.status && m.status.value;
+    const courier = (m.courier && m.courier.value) || '';
+    const cn = m.cn && m.cn.value;
+    if (status !== 'Dispatched' || !cn || !/postex/i.test(courier)) continue;
+    try {
+      if (await postexDelivered(env, cn)) await saveTracker(env, m.handle, { status: 'Delivered' });
+    } catch (err) {
+      console.error(`PostEx ${cn}:`, err.message);
+    }
+  }
+}
+
+// Reads PostEx's tracking reply and looks for a delivered status.
+// Check the field names against the PostEx API documentation before going live.
+async function postexDelivered(env, cn) {
+  const res = await fetch(env.POSTEX_TRACK_URL.replace('{cn}', encodeURIComponent(cn)), { headers: { token: env.POSTEX_TOKEN } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const j = await res.json();
+  const dist = j.dist || j.data || j;
+  const status = String(dist.transactionStatus || dist.orderStatus || dist.status || '').toLowerCase();
+  return status.includes('delivered') && !status.includes('un');
+}
