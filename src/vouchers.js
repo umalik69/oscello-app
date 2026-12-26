@@ -152,7 +152,7 @@ export function voucherPage(session) {
   .hint{font-size:13px;margin:6px 0 0;color:#4B2580}.hint.bad{color:#B3261E}
   .del{border:0;background:none;color:#B3261E;cursor:pointer;font:inherit;font-size:13px;padding:4px 6px}
   .stat{display:grid;gap:8px;font-size:14px}.stat div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #f3eef9;padding:6px 0}
-  .yes{color:#1B7A3A}.no{color:#B3261E}
+  .yes{color:#1B7A3A}.no{color:#B3261E}.wait{color:#A86A00}
   .pxrow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
   pre{white-space:pre-wrap;font-size:13px;background:#F6F1FC;border-radius:12px;padding:10px;margin:10px 0 0}
   .top{position:sticky;top:0;z-index:5;background:rgba(246,241,252,.92);backdrop-filter:blur(8px);border-bottom:1px solid #e7dcf5;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
@@ -186,16 +186,28 @@ export function voucherPage(session) {
   .wa-text{padding:8px 8px 2px;font-size:13.5px;line-height:1.45;white-space:pre-wrap;color:#111}
   .wa-foot{padding:0 8px 6px;font-size:12px;color:#8696a0}
   .wa-btn{border-top:1px solid #eee;text-align:center;padding:10px;color:#027EB5;font-size:14px}
+  .tab .s{display:none}
+  body{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
+  @media(max-width:640px){
+    .top{padding:10px 12px}
+    .brand{display:none}
+    .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;overflow:visible}
+    .tab{padding:9px 4px;font-size:13px;text-align:center}
+    .tab .l{display:none}.tab .s{display:inline}
+    .panel{padding:12px}
+    .card{padding:16px}
+    h2{font-size:19px}
+  }
   .dot{width:9px;height:9px;border-radius:50%;margin-top:6px}.dot.ok{background:#1B7A3A}.dot.bad{background:#B3261E}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
 <header class="top">
   <div class="brand"><span class="logo">O</span><div><b>Oscello Helper</b><small>Store back office · oscello.com</small></div></div>
   <nav class="tabs" role="tablist">
-    <button type="button" class="tab" data-tab="home">Overview</button>
+    <button type="button" class="tab" data-tab="home"><span class="l">Overview</span><span class="s">Home</span></button>
     <button type="button" class="tab" data-tab="vouchers">Vouchers</button>
     <button type="button" class="tab" data-tab="whatsapp">WhatsApp</button>
-    <button type="button" class="tab" data-tab="tracking">Order tracking</button>
+    <button type="button" class="tab" data-tab="tracking"><span class="l">Order tracking</span><span class="s">Tracking</span></button>
   </nav>
 </header>
 
@@ -378,7 +390,7 @@ export function voucherPage(session) {
       row('Cancelled → Cancelled', on('ORDERS_CANCELLED'), on('ORDERS_CANCELLED') ? 'On' : 'Off') +
       '<p class="grp">WhatsApp</p>' +
       row('Connected to WhatsApp API', !!(j.wa && j.wa.ready), j.wa && j.wa.ready ? 'Ready' : (j.wa && j.wa.missing ? 'Needs ' + j.wa.missing : 'Off')) +
-      row('Auto message on new orders', !!(j.wa && j.wa.auto), j.wa && j.wa.auto ? 'On' : 'Paused (test only)') +
+      (j.wa && j.wa.auto ? row('Auto message on new orders', true, 'On') : '<div><span>Auto message on new orders</span><b class="wait">Paused (test only)</b></div>') +
       '<p class="grp">Couriers</p>' +
       row('PostEx live status', j.postex !== false, j.postex !== false ? 'Connected' : 'Token missing') +
       row('Daraz DEX updates', true, 'Through Shopify');
