@@ -245,7 +245,7 @@ export function voucherPage(session) {
     var row = function (k, ok, t) { return '<div><span>' + k + '</span><b class="' + (ok ? 'yes' : 'no') + '">' + t + '</b></div>'; };
     var allOn = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'].every(function (t) { return j.webhooks.indexOf(t) > -1; });
     document.getElementById('stat').innerHTML = (allOn ? '' : '<button type="button" class="go" id="whbtn" style="margin:0 0 6px">Turn on order updates</button>') +
-      (j.errors && j.errors.length ? '<pre>' + esc(j.errors.join('\n')) + '</pre>' : '') +
+      (j.errors && j.errors.length ? '<pre>' + esc(j.errors.join('\\n')) + '</pre>' : '') +
       row('New orders → tracking page', j.webhooks.indexOf('ORDERS_CREATE') > -1, j.webhooks.indexOf('ORDERS_CREATE') > -1 ? 'On' : 'Off') +
       row('Fulfilled → Dispatched', j.webhooks.indexOf('FULFILLMENTS_CREATE') > -1, j.webhooks.indexOf('FULFILLMENTS_CREATE') > -1 ? 'On' : 'Off') +
       row('Cancelled → Cancelled', j.webhooks.indexOf('ORDERS_CANCELLED') > -1, j.webhooks.indexOf('ORDERS_CANCELLED') > -1 ? 'On' : 'Off') +
