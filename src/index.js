@@ -141,7 +141,10 @@ async function adminApi(request, env, url) {
     console.error(err);
     let msg = err.message;
     if (/discount/i.test(msg) && /access denied|scope/i.test(msg)) msg = 'The app needs permission for discounts. Approve the new version of Oscello Helper and open it again.';
-    else if (/access denied|not approved|protected customer/i.test(msg)) msg = 'Shopify has not given this app access to customer names and phone numbers yet (Protected customer data). ' + msg.slice(0, 300);
+    else if (/requiredAccess|access scope/i.test(msg)) {
+      const scope = (msg.match(/`(\w+)` access scope/) || [])[1];
+      msg = `The app needs one more permission${scope ? ` (${scope})` : ''}. ` + msg.slice(0, 200);
+    } else if (/protected customer|not approved/i.test(msg)) msg = 'Shopify has not given this app access to customer names and phone numbers yet (Protected customer data). ' + msg.slice(0, 300);
     return json({ error: msg }, 500);
   }
 }
@@ -334,8 +337,7 @@ async function orderMessageParams(env, n) {
   const d = await gql(env, `query($q: String!) { orders(first: 1, query: $q) { nodes { name phone
       totalPriceSet { shopMoney { amount } }
       customer { firstName } shippingAddress { firstName phone address1 address2 city province }
-      billingAddress { phone } lineItems(first: 20) { nodes { title variantTitle quantity image { url }
-        product { featuredMedia { preview { image { url } } } } } } } }
+      billingAddress { phone } lineItems(first: 20) { nodes { title variantTitle quantity image { url } } } } }
       }`, { q: `name:#${num}` });
   const o = d.orders.nodes[0];
   if (!o) return { error: `Order #${num} not found.` };
@@ -354,8 +356,7 @@ async function orderMessageParams(env, n) {
 // The first product photo in the order (variant photo first), as a JPG that WhatsApp accepts.
 function firstImage(items) {
   for (const li of items) {
-    const url = (li.image && li.image.url) ||
-      (li.product && li.product.featuredMedia && li.product.featuredMedia.preview && li.product.featuredMedia.preview.image && li.product.featuredMedia.preview.image.url);
+    const url = li.image && li.image.url;
     if (url) return jpg(url);
   }
   return '';
