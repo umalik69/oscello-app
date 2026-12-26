@@ -105,9 +105,9 @@ async function adminApi(request, env, url) {
     return json({ error: 'Not allowed' }, 405);
   } catch (err) {
     console.error(err);
-    const msg = /access denied|write_discounts|scope/i.test(err.message)
-      ? 'The app needs permission for discounts. Approve the new version of Oscello Helper and open it again.'
-      : err.message;
+    let msg = err.message;
+    if (/discount/i.test(msg) && /access denied|scope/i.test(msg)) msg = 'The app needs permission for discounts. Approve the new version of Oscello Helper and open it again.';
+    else if (/access denied|not approved|protected customer/i.test(msg)) msg = 'Shopify has not given this app access to customer names and phone numbers yet (Protected customer data). ' + msg.slice(0, 300);
     return json({ error: msg }, 500);
   }
 }
