@@ -61,12 +61,10 @@ async function finishAuth(url, env) {
   const res = await fetch(`https://${shop}/admin/oauth/access_token`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ client_id: env.SHOPIFY_CLIENT_ID, client_secret: env.SHOPIFY_CLIENT_SECRET, code: p.get('code') }),
+    body: JSON.stringify({ client_id: env.SHOPIFY_CLIENT_ID, client_secret: env.SHOPIFY_CLIENT_SECRET, code: p.get('code'), expiring: 1 }),
   });
   if (!res.ok) return text('Could not get access from Shopify.', 502);
-  const { access_token } = await res.json();
-  await env.DB.prepare('INSERT OR REPLACE INTO shops (shop, token, installed_at) VALUES (?, ?, ?)')
-    .bind(shop, access_token, new Date().toISOString()).run();
+  await saveToken(env, shop, await res.json());
 
   const errors = await registerWebhooks(env, `${url.origin}/webhooks`);
   return text(errors.length ? `Installed, but some webhooks failed:\n${errors.join('\n')}` : 'Oscello helper installed. You can close this page.');
@@ -88,10 +86,42 @@ async function registerWebhooks(env, callbackUrl) {
 
 // ---------- Shopify Admin API ----------
 
+// Shopify now gives expiring offline tokens (about 1 hour) plus a refresh token.
+// The table is created here so no manual database step is needed.
+async function tokenTable(env) {
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS shop_tokens (
+    shop TEXT PRIMARY KEY, token TEXT NOT NULL, refresh_token TEXT,
+    expires_at INTEGER, refresh_expires_at INTEGER, updated_at TEXT)`).run();
+}
+
+async function saveToken(env, shop, t) {
+  await tokenTable(env);
+  const now = Date.now();
+  await env.DB.prepare(`INSERT OR REPLACE INTO shop_tokens
+    (shop, token, refresh_token, expires_at, refresh_expires_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`)
+    .bind(shop, t.access_token, t.refresh_token || null,
+      t.expires_in ? now + t.expires_in * 1000 : null,
+      t.refresh_token_expires_in ? now + t.refresh_token_expires_in * 1000 : null,
+      new Date(now).toISOString()).run();
+}
+
 async function token(env) {
-  const row = await env.DB.prepare('SELECT token FROM shops WHERE shop = ?').bind(env.SHOP).first();
+  await tokenTable(env);
+  const row = await env.DB.prepare('SELECT * FROM shop_tokens WHERE shop = ?').bind(env.SHOP).first();
   if (!row) throw new Error('App is not installed yet. Open /auth first.');
-  return row.token;
+  const soon = Date.now() + 5 * 60 * 1000;
+  if (!row.expires_at || row.expires_at > soon) return row.token;
+  if (!row.refresh_token) throw new Error('Access expired. Open /auth again.');
+  const res = await fetch(`https://${env.SHOP}/admin/oauth/access_token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ client_id: env.SHOPIFY_CLIENT_ID, client_secret: env.SHOPIFY_CLIENT_SECRET,
+      grant_type: 'refresh_token', refresh_token: row.refresh_token }),
+  });
+  if (!res.ok) throw new Error(`Token refresh failed (${res.status}). Open /auth again.`);
+  const t = await res.json();
+  await saveToken(env, env.SHOP, t);
+  return t.access_token;
 }
 
 async function gql(env, query, variables = {}) {
