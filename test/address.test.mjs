@@ -14,8 +14,8 @@ test('address input is checked and cleaned', () => {
 });
 
 test('address can change only before dispatch', () => {
-  for (const s of ['Confirmation pending', 'Confirmed', 'Packed', 'Received']) assert.ok(canEditAddress(s));
-  for (const s of ['Dispatched', 'Delivered', 'Cancelled']) assert.ok(!canEditAddress(s));
+  for (const s of ['Confirmation pending', 'Confirmed', 'Received', 'Order placed']) assert.ok(canEditAddress(s));
+  for (const s of ['Packed', 'Dispatched', 'Delivered', 'Cancelled']) assert.ok(!canEditAddress(s));
 });
 
 function env(count = 0) {

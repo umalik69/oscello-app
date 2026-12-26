@@ -193,7 +193,10 @@ export function voucherPage(session) {
     <div class="card"><h2 style="font-size:18px">App check</h2><div class="stat" id="stat">Checking…</div>
       <label for="cn">PostEx tracking number</label>
       <div class="pxrow"><input id="cn" inputmode="numeric" placeholder="e.g. 27476410002032"><button type="button" class="chip" id="pxbtn">Check</button></div>
-      <pre id="pxout" hidden></pre></div>
+      <pre id="pxout" hidden></pre>
+      <label for="wan" style="margin-top:14px">WhatsApp test: order number</label>
+      <div class="pxrow"><input id="wan" inputmode="numeric" placeholder="e.g. 8479"><input id="wato" inputmode="tel" placeholder="Send to 03xx…"><button type="button" class="chip" id="wabtn">Send test</button></div>
+      <pre id="waout" hidden></pre></div>
   </div>
 </div>
 <script>
@@ -249,7 +252,9 @@ export function voucherPage(session) {
       row('New orders → tracking page', j.webhooks.indexOf('ORDERS_CREATE') > -1, j.webhooks.indexOf('ORDERS_CREATE') > -1 ? 'On' : 'Off') +
       row('Fulfilled → Dispatched', j.webhooks.indexOf('FULFILLMENTS_CREATE') > -1, j.webhooks.indexOf('FULFILLMENTS_CREATE') > -1 ? 'On' : 'Off') +
       row('Cancelled → Cancelled', j.webhooks.indexOf('ORDERS_CANCELLED') > -1, j.webhooks.indexOf('ORDERS_CANCELLED') > -1 ? 'On' : 'Off') +
-      row('PostEx token', j.postex !== false, j.postex !== false ? 'Added' : 'Missing');
+      row('PostEx token', j.postex !== false, j.postex !== false ? 'Added' : 'Missing') +
+      row('WhatsApp order message', !!(j.wa && j.wa.ready), j.wa && j.wa.ready ? 'On' : (j.wa && j.wa.missing ? 'Needs ' + j.wa.missing : 'Off')) +
+      ((j.wa && j.wa.last && j.wa.last.length) ? '<pre>' + esc(j.wa.last.map(function (m) { return m.sent_at + '  ' + m.order_name + '  ' + m.phone + '  ' + m.info; }).join('\\n')) + '</pre>' : '');
     var wb = document.getElementById('whbtn');
     if (wb) wb.addEventListener('click', function () {
       wb.disabled = true; wb.textContent = 'Turning on…';
@@ -262,6 +267,13 @@ export function voucherPage(session) {
     if (!cn) return; out.hidden = false; out.textContent = 'Asking PostEx…';
     api('/api/postex?cn=' + encodeURIComponent(cn)).then(function (j) {
       out.textContent = 'Status: ' + (j.status || '-') + (j.delivered ? '  (Delivered)' : '') + '\\n' + (j.history || []).join('\\n');
+    }).catch(function (e2) { out.textContent = e2.message; });
+  });
+  document.getElementById('wabtn').addEventListener('click', function () {
+    var out = document.getElementById('waout'), n = document.getElementById('wan').value.trim(), to = document.getElementById('wato').value.trim();
+    if (!n || !to) return; out.hidden = false; out.textContent = 'Sending…';
+    api('/api/wa-test?n=' + encodeURIComponent(n) + '&to=' + encodeURIComponent(to), { method: 'POST' }).then(function (j) {
+      out.textContent = j.ok ? 'Sent. Check WhatsApp on ' + to + '.' : (j.error || 'Not sent');
     }).catch(function (e2) { out.textContent = e2.message; });
   });
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }

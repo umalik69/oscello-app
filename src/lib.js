@@ -120,10 +120,21 @@ export function formatAddress(a) {
   return parts.join('\n');
 }
 
-const STOP_EDIT = ['dispatched', 'delivered', 'cancelled'];
-// The customer can change the address only until the parcel leaves.
+const OPEN_EDIT = ['', 'received', 'order placed', 'confirmation pending', 'confirmed'];
+// The customer can change the address only until the parcel is packed.
 export function canEditAddress(status) {
-  return !STOP_EDIT.includes(String(status || '').trim().toLowerCase());
+  return OPEN_EDIT.includes(String(status || '').trim().toLowerCase());
+}
+
+// Pakistani number in the form WhatsApp wants: 923001234567.
+export function waPhone(phone) {
+  const d = String(phone || '').replace(/\D/g, '');
+  let n = d;
+  if (n.startsWith('0092')) n = n.slice(4);
+  else if (n.startsWith('92') && n.length === 12) n = n.slice(2);
+  else if (n.startsWith('0')) n = n.slice(1);
+  n = n.slice(-10);
+  return /^3\d{9}$/.test(n) ? `92${n}` : '';
 }
 
 function clean(v, max) {

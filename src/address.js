@@ -42,7 +42,7 @@ export async function changeAddress(request, env, gql) {
   const m = t.metaobjectByHandle;
   if (!m || !m.order || !m.order.value) return reply(request, { error: 'This tracking link is not valid.' }, 404);
   if (!canEditAddress(m.status && m.status.value)) {
-    return reply(request, { error: 'Your parcel has already left, so the address can no longer be changed here. Please message us on WhatsApp.' }, 409);
+    return reply(request, { error: 'Your parcel is already packed, so the address can no longer be changed here. Please message us on WhatsApp.' }, 409);
   }
 
   const name = m.order.value.startsWith('#') ? m.order.value : `#${m.order.value}`;

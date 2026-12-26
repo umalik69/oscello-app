@@ -11,6 +11,7 @@ import {
 } from './lib.js';
 import { changeAddress, cors } from './address.js';
 import { trackingHistory } from './history.js';
+import { waReady, sendOrderMessage, lastMessages } from './whatsapp.js';
 import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
 const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
@@ -101,12 +102,21 @@ async function adminApi(request, env, url) {
     }
     if (url.pathname === '/api/status') {
       const d = await gql(env, '{ webhookSubscriptions(first: 20) { nodes { topic } } }');
-      return json({ webhooks: d.webhookSubscriptions.nodes.map((n) => n.topic), postex: !!env.POSTEX_TOKEN });
+      const missing = [!env.WA_TOKEN && 'token', !env.WA_TEMPLATE && 'template'].filter(Boolean).join(' + ');
+      return json({ webhooks: d.webhookSubscriptions.nodes.map((n) => n.topic), postex: !!env.POSTEX_TOKEN,
+        wa: { ready: waReady(env), missing, last: await lastMessages(env) } });
     }
     if (url.pathname === '/api/webhooks' && request.method === 'POST') {
       const errors = await registerWebhooks(env, `${url.origin}/webhooks`);
       const d = await gql(env, '{ webhookSubscriptions(first: 20) { nodes { topic } } }');
       return json({ errors, webhooks: d.webhookSubscriptions.nodes.map((n) => n.topic) });
+    }
+    if (url.pathname === '/api/wa-test' && request.method === 'POST') {
+      if (!env.WA_TOKEN) return json({ error: 'Add WA_TOKEN in Cloudflare (Settings → Variables and Secrets) first.' }, 400);
+      if (!env.WA_TEMPLATE) return json({ error: 'The WhatsApp template name is not set yet.' }, 400);
+      const p = await orderMessageParams(env, url.searchParams.get('n'));
+      if (p.error) return json(p, 404);
+      return json(await sendOrderMessage(env, url.searchParams.get('to'), p));
     }
     if (url.pathname === '/api/postex') return json(await postexInfo(env, url.searchParams.get('cn')));
     if (url.pathname !== '/api/vouchers') return json({ error: 'Not found' }, 404);
@@ -294,6 +304,41 @@ async function onOrderCreate(env, o) {
     items: orderItems(o),
   });
   await setOrderLink(env, o.admin_graphql_api_id, env.TRACK_BASE + handle);
+  if (waReady(env)) {
+    try {
+      await sendOrderMessage(env, orderPhone(o), {
+        firstName: (o.customer && o.customer.first_name) || ship.first_name || '',
+        order: o.name, items: orderItems(o).replace(/\n/g, ', '), total: money(o.total_price),
+        address: formatAddress(ship), handle,
+      });
+    } catch (err) { console.error('WhatsApp', err.message); }
+  }
+}
+
+function money(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : String(v || '');
+}
+
+// Same message as a new order gets, built from an existing order (for the test button).
+async function orderMessageParams(env, n) {
+  const num = String(n || '').replace(/\D/g, '');
+  if (!num) return { error: 'Write an order number.' };
+  const d = await gql(env, `query($q: String!) { orders(first: 1, query: $q) { nodes { name phone
+      totalPriceSet { shopMoney { amount } }
+      customer { firstName } shippingAddress { firstName phone address1 address2 city province }
+      billingAddress { phone } lineItems(first: 20) { nodes { title variantTitle quantity } } } } }`, { q: `name:#${num}` });
+  const o = d.orders.nodes[0];
+  if (!o) return { error: `Order #${num} not found.` };
+  const ship = o.shippingAddress || {};
+  const phone = o.phone || ship.phone || (o.billingAddress && o.billingAddress.phone) || '';
+  const items = o.lineItems.nodes.map((li) => `${li.title}${li.variantTitle && li.variantTitle !== 'Default Title' ? ` (${li.variantTitle})` : ''} × ${li.quantity}`).join(', ');
+  return {
+    firstName: (o.customer && o.customer.firstName) || ship.firstName || '',
+    order: o.name, items, total: money(o.totalPriceSet.shopMoney.amount),
+    address: formatAddress({ address1: ship.address1, address2: ship.address2, city: ship.city, province: ship.province }),
+    handle: await trackHandle(o.name, phone),
+  };
 }
 
 async function orderForHandle(env, orderId) {

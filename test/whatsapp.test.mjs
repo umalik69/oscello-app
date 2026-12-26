@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { waPhone } from '../src/lib.js';
+import { templateMessage, sendOrderMessage, waReady } from '../src/whatsapp.js';
+
+test('phone numbers become WhatsApp numbers', () => {
+  assert.equal(waPhone('0300-1234567'), '923001234567');
+  assert.equal(waPhone('+92 312 6943683'), '923126943683');
+  assert.equal(waPhone('0092 3001234567'), '923001234567');
+  assert.equal(waPhone('042 1234567'), '');
+});
+
+test('template carries the tracking code in the button', () => {
+  const m = templateMessage({ WA_TEMPLATE: 'order_tracking_link' }, '923001234567',
+    { firstName: 'Mushtaq', order: '#8479', items: 'Gloves (Grey) × 1', total: '1,299', address: 'Leopard office\nBuner', handle: 'osc-8479-35e37210' });
+  assert.equal(m.template.name, 'order_tracking_link');
+  assert.equal(m.template.components[0].parameters[4].text, 'Leopard office, Buner');
+  assert.equal(m.template.components[1].parameters[0].text, 'osc-8479-35e37210');
+});
+
+test('sends through the Cloud API and logs the result', async () => {
+  const sent = [];
+  globalThis.fetch = async (url, init) => { sent.push({ url, init }); return new Response(JSON.stringify({ messages: [{ id: 'wamid.1' }] })); };
+  const db = { prepare: () => ({ run: async () => ({}), bind: () => ({ run: async () => ({}) }) }) };
+  const env = { WA_TOKEN: 't', WA_PHONE_NUMBER_ID: '1438594076005429', WA_TEMPLATE: 'order_tracking_link', DB: db };
+  assert.ok(waReady(env));
+  const r = await sendOrderMessage(env, '03001234567', { order: '#1', handle: 'osc-1-aaaaaaaa' });
+  assert.ok(r.ok);
+  assert.match(sent[0].url, /graph\.facebook\.com\/v23\.0\/1438594076005429\/messages/);
+  assert.equal(sent[0].init.headers.authorization, 'Bearer t');
+  assert.ok(!waReady({ ...env, WA_TEMPLATE: '' }));
+});

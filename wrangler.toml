@@ -9,6 +9,11 @@ crons = ["0 */3 * * *"]
 [vars]
 SHOP = "amin04-qp.myshopify.com"
 API_VERSION = "2026-10"
+WA_PHONE_NUMBER_ID = "1438594076005429"
+WA_BUSINESS_ACCOUNT_ID = "1518618346733208"
+WA_TEMPLATE = ""
+WA_TEMPLATE_LANG = "en"
+WA_API_VERSION = "v23.0"
 SCOPES = "read_orders,write_orders,read_customers,read_fulfillments,read_metaobjects,write_metaobjects,read_discounts,write_discounts"
 TRACK_BASE = "https://oscello.com/pages/track/"
 # PostEx tracking API (Merchant API guide v4.1.9).
