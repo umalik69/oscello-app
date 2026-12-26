@@ -41,12 +41,41 @@ function text(body, status = 200) {
 async function startAuth(url, env) {
   const shop = url.searchParams.get('shop') || env.SHOP;
   if (!validShop(shop) || shop !== env.SHOP) return text('This app is only for the Oscello store.', 403);
+  // Opened from Shopify admin after install: show the status page instead of asking again.
+  if (url.searchParams.get('reauth') !== '1' && (await installed(env, shop))) return statusPage();
   const state = crypto.randomUUID();
   await env.DB.prepare('INSERT INTO oauth_states (state, created_at) VALUES (?, ?)').bind(state, new Date().toISOString()).run();
   const redirect = `${url.origin}/auth/callback`;
   const target = `https://${shop}/admin/oauth/authorize?client_id=${encodeURIComponent(env.SHOPIFY_CLIENT_ID)}` +
     `&scope=${encodeURIComponent(env.SCOPES)}&redirect_uri=${encodeURIComponent(redirect)}&state=${state}`;
-  return Response.redirect(target, 302);
+  // Inside Shopify admin the app opens in a frame, and Shopify's approval page refuses to load in a frame.
+  // So the page sends the whole browser tab there instead.
+  return page(`<p>Connecting Oscello helper to your store…</p>
+    <p><a href="${target}" target="_top">Continue</a></p>
+    <script>window.top.location.href = ${JSON.stringify(target)};</script>`);
+}
+
+function page(body) {
+  return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Oscello helper</title><style>body{font-family:system-ui,sans-serif;max-width:560px;margin:48px auto;padding:0 20px;color:#24123D}
+h1{font-size:22px}p{line-height:1.5}a{color:#4B2580}.ok{display:inline-block;padding:4px 12px;border-radius:20px;background:#E6F6EC;color:#1B7A3A;font-weight:600}</style>
+</head><body>${body}</body></html>`, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'content-security-policy': 'frame-ancestors https://admin.shopify.com https://*.myshopify.com',
+    },
+  });
+}
+
+async function installed(env, shop) {
+  await tokenTable(env);
+  return !!(await env.DB.prepare('SELECT shop FROM shop_tokens WHERE shop = ?').bind(shop).first());
+}
+
+async function statusPage() {
+  return page(`<h1>Oscello helper</h1><p><span class="ok">Installed and working</span></p>
+    <p>New orders get their tracking page automatically. When you fulfil an order with a tracking number, the page shows "Dispatched" and the courier link.</p>
+    <p>There is nothing to set up here.</p>`);
 }
 
 async function finishAuth(url, env) {
@@ -67,7 +96,10 @@ async function finishAuth(url, env) {
   await saveToken(env, shop, await res.json());
 
   const errors = await registerWebhooks(env, `${url.origin}/webhooks`);
-  return text(errors.length ? `Installed, but some webhooks failed:\n${errors.join('\n')}` : 'Oscello helper installed. You can close this page.');
+  if (errors.length) return page(`<h1>Installed, but some webhooks failed</h1><pre>${errors.join('\n').replace(/</g, '&lt;')}</pre>`);
+  return page(`<h1>Oscello helper installed</h1><p><span class="ok">Done</span></p>
+    <p>New orders will now get their tracking page automatically. You can close this tab.</p>
+    <p><a href="https://admin.shopify.com/store/${shop.replace('.myshopify.com', '')}/apps">Back to Shopify admin</a></p>`);
 }
 
 async function registerWebhooks(env, callbackUrl) {
