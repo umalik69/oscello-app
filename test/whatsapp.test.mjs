@@ -54,3 +54,24 @@ test('message style: frame colour, no frame, and bold switches', async () => {
   assert.equal(ps[0].text, 'Ali');
   assert.equal(ps[4].text, '*Lahore*');
 });
+
+test('voucher picture is uploaded, then sent with its caption', async () => {
+  const { sendImage } = await import('../src/whatsapp.js');
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith('/media')) return new Response(JSON.stringify({ id: 'MEDIA1' }));
+    return new Response(JSON.stringify({ messages: [{ id: 'wamid.2' }] }));
+  };
+  const db = { prepare: () => ({ run: async () => ({}), bind: () => ({ run: async () => ({}) }) }) };
+  const env = { WA_TOKEN: 't', WA_PHONE_NUMBER_ID: '1438594076005429', DB: db };
+  const r = await sendImage(env, '0300 1234567', new Uint8Array([1, 2, 3]), 'image/jpeg', 'Your voucher OSC-AB12');
+  assert.ok(r.ok);
+  const msg = JSON.parse(calls[1].init.body);
+  assert.equal(msg.type, 'image');
+  assert.equal(msg.image.id, 'MEDIA1');
+  assert.equal(msg.to, '923001234567');
+  globalThis.fetch = async (url) => url.endsWith('/media') ? new Response(JSON.stringify({ id: 'M' })) : new Response(JSON.stringify({ error: { code: 131047, message: 'Re-engagement message' } }), { status: 400 });
+  const r2 = await sendImage(env, '03001234567', new Uint8Array([1]), 'image/jpeg', 'x');
+  assert.ok(r2.window && /24 hours/.test(r2.error));
+});

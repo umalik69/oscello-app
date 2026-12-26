@@ -126,3 +126,32 @@ export async function lastMessages(env) {
     return r.results || [];
   } catch { return []; }
 }
+
+// Sends a picture with a caption (the voucher image) through the official WhatsApp API.
+// WhatsApp allows a free-form message like this only within 24 hours of the customer's last
+// message to us; outside that window Meta refuses it (error 131047).
+export async function sendImage(env, phone, bytes, mime, caption) {
+  const to = waPhone(phone);
+  if (!to) return { ok: false, error: 'Write a valid Pakistani mobile number (03xx…).' };
+  const base = `https://graph.facebook.com/${env.WA_API_VERSION || 'v23.0'}/${env.WA_PHONE_NUMBER_ID}`;
+  const auth = { authorization: `Bearer ${env.WA_TOKEN}` };
+  const form = new FormData();
+  form.append('messaging_product', 'whatsapp');
+  form.append('type', mime);
+  form.append('file', new Blob([bytes], { type: mime }), mime === 'image/png' ? 'voucher.png' : 'voucher.jpg');
+  const up = await fetch(`${base}/media`, { method: 'POST', headers: auth, body: form });
+  const uj = await up.json().catch(() => ({}));
+  if (!up.ok || !uj.id) return { ok: false, error: `Picture upload failed: ${(uj.error && uj.error.message) || up.status}` };
+  const res = await fetch(`${base}/messages`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'image', image: { id: uj.id, caption: String(caption || '').slice(0, 1024) } }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (res.ok && j.messages && j.messages[0]) { await log(env, 'Voucher', to, true, `voucher sent ${j.messages[0].id}`); return { ok: true }; }
+  const code = j.error && j.error.code;
+  const info = (j.error && (j.error.error_data && j.error.error_data.details || j.error.message)) || `HTTP ${res.status}`;
+  await log(env, 'Voucher', to, false, `error ${code || res.status}: ${info}`);
+  if (code === 131047) return { ok: false, window: true, error: 'WhatsApp only lets a business send a picture to a customer who messaged in the last 24 hours. This customer has not, so use Download image and send it from your phone, or ask them to message you first.' };
+  return { ok: false, error: `WhatsApp: ${info}` };
+}

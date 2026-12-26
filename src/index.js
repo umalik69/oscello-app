@@ -11,7 +11,7 @@ import {
 } from './lib.js';
 import { changeAddress, cors } from './address.js';
 import { trackingHistory } from './history.js';
-import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings } from './whatsapp.js';
+import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings, sendImage } from './whatsapp.js';
 import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
 const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
@@ -132,6 +132,16 @@ async function adminApi(request, env, url) {
       return json({ order: p.order, status: m.status && m.status.value, link: env.TRACK_BASE + p.handle });
     }
     if (url.pathname === '/api/postex') return json(await postexInfo(env, url.searchParams.get('cn')));
+    if (url.pathname === '/api/vouchers/whatsapp' && request.method === 'POST') {
+      if (!env.WA_TOKEN) return json({ error: 'WhatsApp is not connected yet (WA_TOKEN missing).' }, 400);
+      const b = await request.json();
+      const m = /^data:(image\/(?:jpeg|png));base64,(.+)$/.exec(String(b.image || ''));
+      if (!m) return json({ error: 'The voucher picture is missing. Make the voucher again.' }, 400);
+      const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+      if (bytes.length > 5 * 1024 * 1024) return json({ error: 'The picture is too big for WhatsApp (5 MB).' }, 400);
+      const r = await sendImage(env, b.phone, bytes, m[1], b.caption);
+      return json(r, r.ok ? 200 : 400);
+    }
     if (url.pathname !== '/api/vouchers') return json({ error: 'Not found' }, 404);
     if (request.method === 'DELETE') return json(await deleteVoucher(env, gql, url.searchParams.get('code')));
     if (request.method === 'GET') return json({ vouchers: await listVouchers(env, gql) });

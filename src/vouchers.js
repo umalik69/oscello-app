@@ -252,8 +252,10 @@ export function voucherPage(session) {
           <button class="btn" id="copy" type="button">Copy code</button>
           <button class="btn" id="dl" type="button">Download image</button>
           <button class="btn" id="share" type="button" hidden>Share image</button>
-          <a class="btn wa" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a>
-          <p class="note">Send on WhatsApp opens the chat with the message and code. To send the picture too, download it and attach it in the chat.</p>
+          <button class="btn wa" id="wasend" type="button">Send picture on WhatsApp</button>
+          <p class="hint" id="wasendmsg" hidden></p>
+          <a class="btn" id="wa" target="_blank" rel="noopener">Open chat (text only)</a>
+          <p class="note">Send picture goes from the official Oscello WhatsApp number with the message and code. WhatsApp allows it when the customer has messaged you in the last 24 hours (for example, they sent their unboxing video).</p>
         </div>
       </div>
     </div>
@@ -541,6 +543,9 @@ export function voucherPage(session) {
       var msg = 'Hi ' + cur.name + ', thank you for shopping with Oscello! Here is your ' + cur.percent + '% off voucher for your next order: ' + v.code + '\\nUse it at checkout on oscello.com. It works once and is valid until ' + day(v.endsAt) + '.';
       var wa = document.getElementById('wa');
       wa.href = 'https://wa.me/' + (v.wa || '') + '?text=' + encodeURIComponent(msg);
+      cur.msg = msg; cur.phone = body.phone;
+      document.getElementById('wasendmsg').hidden = true;
+      var ws = document.getElementById('wasend'); ws.disabled = false; ws.textContent = 'Send picture on WhatsApp';
       load();
     }).catch(function (e2) { err.textContent = e2.message; err.hidden = false; })
       .finally(function () { btn.disabled = false; btn.textContent = 'Generate voucher'; });
@@ -553,6 +558,18 @@ export function voucherPage(session) {
   document.getElementById('dl').addEventListener('click', function () {
     if (!cur) return;
     blob().then(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = cur.code + '.png'; a.click(); });
+  });
+  document.getElementById('wasend').addEventListener('click', function () {
+    if (!cur) return;
+    var b = this, m = document.getElementById('wasendmsg');
+    if (!cur.phone || !String(cur.phone).trim()) { m.hidden = false; m.className = 'hint bad'; m.textContent = 'Write the customer’s WhatsApp number above first.'; return; }
+    b.disabled = true; b.textContent = 'Sending…'; m.hidden = true;
+    var img = document.getElementById('cv').toDataURL('image/jpeg', 0.92);
+    api('/api/vouchers/whatsapp', { method: 'POST', body: JSON.stringify({ phone: cur.phone, caption: cur.msg, image: img }) }).then(function () {
+      b.textContent = 'Sent on WhatsApp'; m.hidden = false; m.className = 'hint'; m.textContent = 'The picture and message were sent to ' + cur.phone + '.';
+    }).catch(function (e2) {
+      b.disabled = false; b.textContent = 'Send picture on WhatsApp'; m.hidden = false; m.className = 'hint bad'; m.textContent = e2.message;
+    });
   });
   var sh = document.getElementById('share');
   if (navigator.canShare) sh.hidden = false;
