@@ -20,4 +20,4 @@ POSTEX_TRACK_URL = "https://api.postex.pk/services/integration/api/order/v1/trac
 [[d1_databases]]
 binding = "DB"
 database_name = "oscello-db"
-database_id = "PASTE_D1_DATABASE_ID_HERE"
+database_id = "bfa98dd2-5d54-4b9f-8289-721e4ff3faed"
