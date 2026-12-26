@@ -9,7 +9,7 @@ crons = ["0 */3 * * *"]
 [vars]
 SHOP = "amin04-qp.myshopify.com"
 API_VERSION = "2026-10"
-SCOPES = "read_orders,write_orders,read_fulfillments,read_metaobjects,write_metaobjects,read_discounts,write_discounts"
+SCOPES = "read_orders,write_orders,read_customers,read_fulfillments,read_metaobjects,write_metaobjects,read_discounts,write_discounts"
 TRACK_BASE = "https://oscello.com/pages/track/"
 # PostEx tracking API (Merchant API guide v4.1.9).
 POSTEX_TRACK_URL = "https://api.postex.pk/services/integration/api/order/v1/track-order/{cn}"
