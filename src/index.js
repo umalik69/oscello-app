@@ -337,7 +337,7 @@ async function orderMessageParams(env, n) {
   const d = await gql(env, `query($q: String!) { orders(first: 1, query: $q) { nodes { name phone
       totalPriceSet { shopMoney { amount } }
       customer { firstName } shippingAddress { firstName phone address1 address2 city province }
-      billingAddress { phone } lineItems(first: 20) { nodes { title variantTitle quantity image { url } } } } }
+      billingAddress { phone } lineItems(first: 20) { nodes { title variantTitle quantity } } } }
       }`, { q: `name:#${num}` });
   const o = d.orders.nodes[0];
   if (!o) return { error: `Order #${num} not found.` };
@@ -349,8 +349,20 @@ async function orderMessageParams(env, n) {
     order: o.name, items, total: money(o.totalPriceSet.shopMoney.amount),
     address: formatAddress({ address1: ship.address1, address2: ship.address2, city: ship.city, province: ship.province }),
     handle: await trackHandle(o.name, phone),
-    image: firstImage(o.lineItems.nodes) || env.WA_FALLBACK_IMAGE || '',
+    image: (await orderImage(env, num)) || env.WA_FALLBACK_IMAGE || '',
   };
+}
+
+// Product photo is optional: if the app may not read it, the message goes without a photo.
+async function orderImage(env, num) {
+  try {
+    const d = await gql(env, `query($q: String!) { orders(first: 1, query: $q) { nodes { lineItems(first: 5) { nodes { image { url } } } } } }`, { q: `name:#${num}` });
+    const o = d.orders.nodes[0];
+    return o ? firstImage(o.lineItems.nodes) : '';
+  } catch (err) {
+    console.error('order photo', err.message.slice(0, 200));
+    return '';
+  }
 }
 
 // The first product photo in the order (variant photo first), as a JPG that WhatsApp accepts.
