@@ -101,7 +101,7 @@ async function log(env, order, to, ok, info) {
   try {
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS wa_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, order_name TEXT, phone TEXT, ok INTEGER, info TEXT, sent_at TEXT)').run();
     await env.DB.prepare("INSERT INTO wa_messages (order_name, phone, ok, info, sent_at) VALUES (?, ?, ?, ?, datetime('now'))")
-      .bind(order, to.slice(0, 4) + '•••' + to.slice(-3), ok ? 1 : 0, String(info).slice(0, 300)).run();
+      .bind(order, to, ok ? 1 : 0, String(info).slice(0, 300)).run();
   } catch (e) { console.error('wa log', e.message); }
 }
 
@@ -115,14 +115,14 @@ export async function sendOrderMessage(env, phone, p) {
   });
   const j = await res.json().catch(() => ({}));
   const ok = res.ok && j.messages && j.messages[0];
-  const info = ok ? `sent ${j.messages[0].id}` : `error ${res.status}: ${(j.error && (j.error.error_user_msg || j.error.message)) || 'unknown'}`;
-  await log(env, p.order, to, ok, info);
+  const info = ok ? 'Order message sent' : `error ${res.status}: ${(j.error && (j.error.error_user_msg || j.error.message)) || 'unknown'}`;
+  await log(env, `${p.order}${p.firstName ? ' · ' + p.firstName : ''}`, to, ok, info);
   return ok ? { ok: true } : { ok: false, error: info };
 }
 
 export async function lastMessages(env) {
   try {
-    const r = await env.DB.prepare('SELECT order_name, phone, ok, info, sent_at FROM wa_messages ORDER BY id DESC LIMIT 5').all();
+    const r = await env.DB.prepare('SELECT order_name, phone, ok, info, sent_at FROM wa_messages ORDER BY id DESC LIMIT 20').all();
     return r.results || [];
   } catch { return []; }
 }
@@ -130,9 +130,10 @@ export async function lastMessages(env) {
 // Sends a picture with a caption (the voucher image) through the official WhatsApp API.
 // WhatsApp allows a free-form message like this only within 24 hours of the customer's last
 // message to us; outside that window Meta refuses it (error 131047).
-export async function sendImage(env, phone, bytes, mime, caption) {
+export async function sendImage(env, phone, bytes, mime, caption, label) {
+  label = String(label || 'Voucher').slice(0, 60);
   const to = waPhone(phone);
-  if (!to) return { ok: false, error: 'Write a valid Pakistani mobile number (03xx…).' };
+  if (!to) { await log(env, label, String(phone || ''), false, 'Not a valid Pakistani mobile number'); return { ok: false, error: 'Write a valid Pakistani mobile number (03xx…).' }; }
   const base = `https://graph.facebook.com/${env.WA_API_VERSION || 'v23.0'}/${env.WA_PHONE_NUMBER_ID}`;
   const auth = { authorization: `Bearer ${env.WA_TOKEN}` };
   const form = new FormData();
@@ -141,17 +142,21 @@ export async function sendImage(env, phone, bytes, mime, caption) {
   form.append('file', new Blob([bytes], { type: mime }), mime === 'image/png' ? 'voucher.png' : 'voucher.jpg');
   const up = await fetch(`${base}/media`, { method: 'POST', headers: auth, body: form });
   const uj = await up.json().catch(() => ({}));
-  if (!up.ok || !uj.id) return { ok: false, error: `Picture upload failed: ${(uj.error && uj.error.message) || up.status}` };
+  if (!up.ok || !uj.id) {
+    const e = `Picture upload failed: ${(uj.error && uj.error.message) || up.status}`;
+    await log(env, label, to, false, e);
+    return { ok: false, error: e };
+  }
   const res = await fetch(`${base}/messages`, {
     method: 'POST',
     headers: { ...auth, 'content-type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'image', image: { id: uj.id, caption: String(caption || '').slice(0, 1024) } }),
   });
   const j = await res.json().catch(() => ({}));
-  if (res.ok && j.messages && j.messages[0]) { await log(env, 'Voucher', to, true, `voucher sent ${j.messages[0].id}`); return { ok: true }; }
+  if (res.ok && j.messages && j.messages[0]) { await log(env, label, to, true, 'Voucher picture sent'); return { ok: true }; }
   const code = j.error && j.error.code;
   const info = (j.error && (j.error.error_data && j.error.error_data.details || j.error.message)) || `HTTP ${res.status}`;
-  await log(env, 'Voucher', to, false, `error ${code || res.status}: ${info}`);
+  await log(env, label, to, false, code === 131047 ? 'Not sent: customer has not messaged in the last 24 hours' : `error ${code || res.status}: ${info}`);
   if (code === 131047) return { ok: false, window: true, error: 'WhatsApp only lets a business send a picture to a customer who messaged in the last 24 hours. This customer has not, so use Download image and send it from your phone, or ask them to message you first.' };
   return { ok: false, error: `WhatsApp: ${info}` };
 }

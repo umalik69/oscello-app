@@ -139,7 +139,7 @@ async function adminApi(request, env, url) {
       if (!m) return json({ error: 'The voucher picture is missing. Make the voucher again.' }, 400);
       const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
       if (bytes.length > 5 * 1024 * 1024) return json({ error: 'The picture is too big for WhatsApp (5 MB).' }, 400);
-      const r = await sendImage(env, b.phone, bytes, m[1], b.caption);
+      const r = await sendImage(env, b.phone, bytes, m[1], b.caption, `Voucher ${String(b.code || '').slice(0, 20)}${b.name ? ' · ' + String(b.name).slice(0, 30) : ''}`);
       return json(r, r.ok ? 200 : 400);
     }
     if (url.pathname !== '/api/vouchers') return json({ error: 'Not found' }, 404);

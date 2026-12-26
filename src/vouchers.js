@@ -351,6 +351,19 @@ export function voucherPage(session) {
     return fetch(path, opts).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Error'); return j; }); });
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // Database times are UTC; show them in Pakistan time, e.g. 27 Dec, 3:16 AM.
+  function pkTime(s) {
+    if (!s) return '';
+    var d = new Date(String(s).replace(' ', 'T') + (/[zZ]|[+-]\\d\\d:?\\d\\d$/.test(s) ? '' : 'Z'));
+    if (isNaN(d)) return s;
+    return d.toLocaleString('en-GB', { timeZone: 'Asia/Karachi', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).replace(' am', ' AM').replace(' pm', ' PM');
+  }
+  // 923001234567 -> 0300 1234567
+  function phoneFmt(p) {
+    p = String(p || '');
+    if (/^92\\d{10}$/.test(p)) return '0' + p.slice(2, 5) + ' ' + p.slice(5);
+    return p;
+  }
   function day(iso) { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); }
   function load() {
     api('/api/vouchers').then(function (j) {
@@ -400,7 +413,7 @@ export function voucherPage(session) {
     if (!last.length) { log.textContent = 'No messages sent yet.'; }
     else {
       log.className = 'wl';
-      log.innerHTML = last.map(function (m) { return '<div><span class="dot ' + (m.ok ? 'ok' : 'bad') + '"></span><span><b>' + esc(m.order_name || '') + '</b> · ' + esc(m.phone || '') + '</span><small>' + esc(m.sent_at || '') + ' UTC · ' + esc(m.ok ? 'Sent' : m.info) + '</small></div>'; }).join('');
+      log.innerHTML = last.map(function (m) { return '<div><span class="dot ' + (m.ok ? 'ok' : 'bad') + '"></span><span><b>' + esc(m.order_name || '') + '</b> · ' + esc(phoneFmt(m.phone)) + '</span><small>' + esc(pkTime(m.sent_at)) + ' · ' + esc(m.info || (m.ok ? 'Sent' : 'Not sent')) + '</small></div>'; }).join('');
     }
     var wb = document.getElementById('whbtn');
     if (wb) wb.addEventListener('click', function () {
@@ -565,7 +578,7 @@ export function voucherPage(session) {
     if (!cur.phone || !String(cur.phone).trim()) { m.hidden = false; m.className = 'hint bad'; m.textContent = 'Write the customer’s WhatsApp number above first.'; return; }
     b.disabled = true; b.textContent = 'Sending…'; m.hidden = true;
     var img = document.getElementById('cv').toDataURL('image/jpeg', 0.92);
-    api('/api/vouchers/whatsapp', { method: 'POST', body: JSON.stringify({ phone: cur.phone, caption: cur.msg, image: img }) }).then(function () {
+    api('/api/vouchers/whatsapp', { method: 'POST', body: JSON.stringify({ phone: cur.phone, caption: cur.msg, image: img, code: cur.code, name: cur.name }) }).then(function () {
       b.textContent = 'Sent on WhatsApp'; m.hidden = false; m.className = 'hint'; m.textContent = 'The picture and message were sent to ' + cur.phone + '.';
     }).catch(function (e2) {
       b.disabled = false; b.textContent = 'Send picture on WhatsApp'; m.hidden = false; m.className = 'hint bad'; m.textContent = e2.message;
