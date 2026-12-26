@@ -10,15 +10,18 @@ export function waReady(env) {
 
 // Header: product photo. Body: {{1}} first name, {{2}} order number, {{3}} items, {{4}} total, {{5}} address.
 export function templateMessage(env, to, p) {
-  const text = (v, max = 150) => {
+  // bold = WhatsApp's *text*; stars inside the value are removed so the bold can't break.
+  const text = (v, max = 150, bold = false) => {
     let t = String(v || '-').replace(/\s*\n\s*/g, ', ').replace(/\s{2,}/g, ' ').trim();
+    if (bold) t = t.replace(/[*_~]/g, '');
     if (t.length > max) t = t.slice(0, max - 1).trimEnd() + '…';
-    return { type: 'text', text: t || '-' };
+    t = t || '-';
+    return { type: 'text', text: bold ? `*${t}*` : t };
   };
   const components = [];
   if (env.WA_HEADER_IMAGE !== 'off' && p.image) components.push({ type: 'header', parameters: [{ type: 'image', image: { link: p.image } }] });
   components.push(
-    { type: 'body', parameters: [text(p.firstName || 'there', 40), text(p.order, 20), text(p.items, 120), text(p.total, 20), text(p.address, 150)] },
+    { type: 'body', parameters: [text(p.firstName || 'there', 40, true), text(p.order, 20, true), text(p.items, 120, true), text(p.total, 20, true), text(p.address, 150)] },
     { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: p.handle }] },
   );
   return {
