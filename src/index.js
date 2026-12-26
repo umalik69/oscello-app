@@ -7,8 +7,9 @@
 
 import {
   trackHandle, orderPhone, orderItems, startStatus, courierUrl,
-  verifyWebhook, verifyQuery, validShop,
+  verifyWebhook, verifyQuery, validShop, makeSession, checkSession,
 } from './lib.js';
+import { voucherPage, checkInput, createVoucher, listVouchers } from './vouchers.js';
 
 const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
 
@@ -20,6 +21,7 @@ export default {
       if (url.pathname === '/auth') return startAuth(url, env);
       if (url.pathname === '/auth/callback') return finishAuth(url, env);
       if (url.pathname === '/webhooks' && request.method === 'POST') return webhook(request, env);
+      if (url.pathname === '/api/vouchers') return vouchersApi(request, env);
       return text('Not found', 404);
     } catch (err) {
       console.error(err);
@@ -41,8 +43,13 @@ function text(body, status = 200) {
 async function startAuth(url, env) {
   const shop = url.searchParams.get('shop') || env.SHOP;
   if (!validShop(shop) || shop !== env.SHOP) return text('This app is only for the Oscello store.', 403);
-  // Opened from Shopify admin after install: show the status page instead of asking again.
-  if (url.searchParams.get('reauth') !== '1' && (await installed(env, shop))) return statusPage();
+  // Opened from Shopify admin after install: show the voucher page (or a status page if opened directly).
+  if (url.searchParams.get('reauth') !== '1' && (await installed(env, shop))) {
+    if (url.searchParams.get('hmac') && (await verifyQuery(url.searchParams, env.SHOPIFY_CLIENT_SECRET))) {
+      return fullPage(voucherPage(await makeSession(env.SHOPIFY_CLIENT_SECRET, shop)));
+    }
+    return statusPage();
+  }
   const state = crypto.randomUUID();
   await env.DB.prepare('INSERT INTO oauth_states (state, created_at) VALUES (?, ?)').bind(state, new Date().toISOString()).run();
   const redirect = `${url.origin}/auth/callback`;
@@ -53,6 +60,39 @@ async function startAuth(url, env) {
   return page(`<p>Connecting Oscello helper to your store…</p>
     <p><a href="${target}" target="_top">Continue</a></p>
     <script>window.top.location.href = ${JSON.stringify(target)};</script>`);
+}
+
+function fullPage(body) {
+  return new Response(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Oscello Vouchers</title></head><body>${body}</body></html>`, {
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'content-security-policy': 'frame-ancestors https://admin.shopify.com https://*.myshopify.com',
+    },
+  });
+}
+
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
+}
+
+async function vouchersApi(request, env) {
+  const ok = await checkSession(env.SHOPIFY_CLIENT_SECRET, env.SHOP, request.headers.get('x-osc-session'));
+  if (!ok) return json({ error: 'Please open Oscello Helper again from Shopify admin.' }, 401);
+  try {
+    if (request.method === 'GET') return json({ vouchers: await listVouchers(env, gql) });
+    if (request.method === 'POST') {
+      const input = checkInput(await request.json());
+      if (input.error) return json({ error: input.error }, 400);
+      return json(await createVoucher(env, gql, input));
+    }
+    return json({ error: 'Not allowed' }, 405);
+  } catch (err) {
+    console.error(err);
+    const msg = /access denied|write_discounts|scope/i.test(err.message)
+      ? 'The app needs permission for discounts. Approve the new version of Oscello Helper and open it again.'
+      : err.message;
+    return json({ error: msg }, 500);
+  }
 }
 
 function page(body) {
@@ -265,12 +305,15 @@ async function refreshCouriers(env) {
 }
 
 // Reads PostEx's tracking reply and looks for a delivered status.
-// Check the field names against the PostEx API documentation before going live.
+// Fields from the PostEx Merchant API guide v4.1.9: dist.transactionStatus and dist.transactionStatusHistory.
 async function postexDelivered(env, cn) {
   const res = await fetch(env.POSTEX_TRACK_URL.replace('{cn}', encodeURIComponent(cn)), { headers: { token: env.POSTEX_TOKEN } });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const j = await res.json();
-  const dist = j.dist || j.data || j;
-  const status = String(dist.transactionStatus || dist.orderStatus || dist.status || '').toLowerCase();
-  return status.includes('delivered') && !status.includes('un');
+  const dist = j.dist || {};
+  // History code 0005 = Delivered (PostEx Merchant API guide v4.1.9).
+  const history = dist.transactionStatusHistory || [];
+  if (history.some((h) => h.transactionStatusMessageCode === '0005')) return true;
+  const status = String(dist.transactionStatus || '').toLowerCase();
+  return status === 'delivered';
 }

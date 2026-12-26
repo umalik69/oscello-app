@@ -48,7 +48,9 @@ export function startStatus(o) {
 export function courierUrl(company, number, fallbackUrl) {
   const c = String(company || '').toLowerCase();
   if (c.includes('postex') && number) return `https://postex.pk/tracking?cn=${encodeURIComponent(number)}`;
-  return fallbackUrl || '';
+  if (fallbackUrl) return fallbackUrl;
+  if (c.includes('dex') || c.includes('daraz')) return 'https://dex.com.pk/tracking';
+  return '';
 }
 
 function b64(buf) {
@@ -91,4 +93,21 @@ export async function verifyQuery(params, secret) {
 
 export function validShop(shop) {
   return /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(String(shop || ''));
+}
+
+// Short-lived pass for the voucher page inside Shopify admin (12 hours).
+async function hexHmac(secret, msg) {
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret), new TextEncoder().encode(msg));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function makeSession(secret, shop, now = Date.now()) {
+  const exp = now + 12 * 3600 * 1000;
+  return `${exp}.${await hexHmac(secret, `${shop}|${exp}`)}`;
+}
+
+export async function checkSession(secret, shop, token, now = Date.now()) {
+  const [exp, sig] = String(token || '').split('.');
+  if (!exp || !sig || Number(exp) < now) return false;
+  return safeEqual(sig, await hexHmac(secret, `${shop}|${exp}`));
 }
