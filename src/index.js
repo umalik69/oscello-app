@@ -104,7 +104,7 @@ async function adminApi(request, env, url) {
       const d = await gql(env, '{ webhookSubscriptions(first: 20) { nodes { topic } } }');
       const missing = [!env.WA_TOKEN && 'token', !env.WA_TEMPLATE && 'template'].filter(Boolean).join(' + ');
       return json({ webhooks: d.webhookSubscriptions.nodes.map((n) => n.topic), postex: !!env.POSTEX_TOKEN,
-        wa: { ready: waReady(env), missing, last: await lastMessages(env) } });
+        wa: { ready: waReady(env), auto: env.WA_AUTO_SEND === 'on', missing, last: await lastMessages(env) } });
     }
     if (url.pathname === '/api/webhooks' && request.method === 'POST') {
       const errors = await registerWebhooks(env, `${url.origin}/webhooks`);
@@ -117,6 +117,15 @@ async function adminApi(request, env, url) {
       const p = await orderMessageParams(env, url.searchParams.get('n'));
       if (p.error) return json(p, 404);
       return json(await sendOrderMessage(env, url.searchParams.get('to'), p));
+    }
+    if (url.pathname === '/api/tracklink') {
+      const p = await orderMessageParams(env, url.searchParams.get('n'));
+      if (p.error) return json(p, 404);
+      const t = await gql(env, `query($h: MetaobjectHandleInput!) { metaobjectByHandle(handle: $h) { status: field(key: "status") { value } } }`,
+        { h: { type: 'order_tracker', handle: p.handle } });
+      const m = t.metaobjectByHandle;
+      if (!m) return json({ error: `${p.order} has no tracking page yet (it came before the app was set up).` }, 404);
+      return json({ order: p.order, status: m.status && m.status.value, link: env.TRACK_BASE + p.handle });
     }
     if (url.pathname === '/api/postex') return json(await postexInfo(env, url.searchParams.get('cn')));
     if (url.pathname !== '/api/vouchers') return json({ error: 'Not found' }, 404);
@@ -304,7 +313,7 @@ async function onOrderCreate(env, o) {
     items: orderItems(o),
   });
   await setOrderLink(env, o.admin_graphql_api_id, env.TRACK_BASE + handle);
-  if (waReady(env)) {
+  if (waReady(env) && env.WA_AUTO_SEND === 'on') {
     try {
       const p = await orderMessageParams(env, o.order_number);
       if (p.error) throw new Error(p.error);

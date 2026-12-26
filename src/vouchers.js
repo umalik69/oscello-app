@@ -155,8 +155,51 @@ export function voucherPage(session) {
   .yes{color:#1B7A3A}.no{color:#B3261E}
   .pxrow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
   pre{white-space:pre-wrap;font-size:13px;background:#F6F1FC;border-radius:12px;padding:10px;margin:10px 0 0}
+  .top{position:sticky;top:0;z-index:5;background:rgba(246,241,252,.92);backdrop-filter:blur(8px);border-bottom:1px solid #e7dcf5;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:10px}.brand b{display:block;font-size:17px;font-weight:600}.brand small{display:block;font-size:12px;color:#8a7aa3}
+  .logo{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:600;background:linear-gradient(120deg,#4B2580,#9A5CE0)}
+  .tabs{display:flex;gap:4px;background:#fff;border-radius:30px;padding:4px;box-shadow:0 6px 20px -16px rgba(58,28,99,.6);overflow-x:auto;max-width:100%}
+  .tab{border:0;background:none;font:inherit;font-size:14px;color:#6b5a84;padding:8px 14px;border-radius:24px;cursor:pointer;white-space:nowrap}
+  .tab.on{background:linear-gradient(120deg,#4B2580,#9A5CE0);color:#fff}
+  .panel{max-width:1100px;margin:0 auto;padding:16px}
+  .panel .wrap{padding:0}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+  @media(min-width:900px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+  .qa{display:grid;gap:10px}
+  .qbtn{text-align:left;border:1px solid #e7dcf5;background:#FBF8FE;border-radius:14px;padding:14px 16px;font:inherit;cursor:pointer;color:#24123D}
+  .qbtn:hover{border-color:#c9b3ea}.qbtn b{display:block;font-weight:500}.qbtn small{display:block;color:#8a7aa3;font-size:13px;margin-top:2px}
+  .grp{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#8a7aa3;margin:10px 0 0}
+  .linkbox{margin-top:12px;background:#F6F1FC;border-radius:12px;padding:12px;font-size:14px;word-break:break-all}
+  .linkbox .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .wl{display:grid;gap:8px}.wl div{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;border-bottom:1px solid #f3eef9;padding:8px 0;font-size:14px}
+  .wl small{grid-column:2;color:#8a7aa3;font-size:12px}
+  .dot{width:9px;height:9px;border-radius:50%;margin-top:6px}.dot.ok{background:#1B7A3A}.dot.bad{background:#B3261E}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<header class="top">
+  <div class="brand"><span class="logo">O</span><div><b>Oscello Helper</b><small>Store back office · oscello.com</small></div></div>
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab" data-tab="home">Overview</button>
+    <button type="button" class="tab" data-tab="vouchers">Vouchers</button>
+    <button type="button" class="tab" data-tab="whatsapp">WhatsApp</button>
+    <button type="button" class="tab" data-tab="tracking">Order tracking</button>
+  </nav>
+</header>
+
+<section class="panel" data-panel="home">
+  <div class="grid2">
+    <div class="card"><h2>Store automation</h2><p class="note" style="margin:-6px 0 12px">What runs by itself when orders come in.</p><div class="stat" id="stat">Checking…</div></div>
+    <div class="card"><h2>Quick actions</h2>
+      <div class="qa">
+        <button type="button" class="qbtn" data-go="vouchers"><b>Make a voucher</b><small>Discount code and image for a customer</small></button>
+        <button type="button" class="qbtn" data-go="whatsapp"><b>Test WhatsApp</b><small>Send the order message to your own number</small></button>
+        <button type="button" class="qbtn" data-go="tracking"><b>Get a tracking link</b><small>Customer's own page, or check a PostEx parcel</small></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" data-panel="vouchers" hidden>
 <div class="wrap">
   <form class="card" id="f">
     <h2>New voucher</h2>
@@ -189,16 +232,43 @@ export function voucherPage(session) {
         </div>
       </div>
     </div>
-    <div class="card"><h2 style="font-size:18px">Recent vouchers</h2><div id="list" class="empty">Loading…</div></div>
-    <div class="card"><h2 style="font-size:18px">App check</h2><div class="stat" id="stat">Checking…</div>
+    <div class="card"><h2>Recent vouchers</h2><div id="list" class="empty">Loading…</div></div>
+  </div>
+</div>
+</section>
+
+<section class="panel" data-panel="whatsapp" hidden>
+  <div class="grid2">
+    <div class="card"><h2>Send a test message</h2>
+      <p class="note" style="margin:-6px 0 4px">Sends the real order message (photo, details, Track your order button) for any order, to the number you write. The customer gets nothing.</p>
+      <label for="wan">Order number</label><input id="wan" inputmode="numeric" placeholder="e.g. 8479">
+      <label for="wato">Send to</label><input id="wato" inputmode="tel" placeholder="03xx xxxxxxx">
+      <button type="button" class="go" id="wabtn">Send test message</button>
+      <pre id="waout" hidden></pre>
+    </div>
+    <div class="card"><h2>Last messages</h2>
+      <p class="note" style="margin:-6px 0 10px">Every new order gets the <b>order_tracking_link</b> message from the official WhatsApp API.</p>
+      <div id="walog" class="empty">Loading…</div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" data-panel="tracking" hidden>
+  <div class="grid2">
+    <div class="card"><h2>Customer tracking link</h2>
+      <p class="note" style="margin:-6px 0 4px">The private page of one order: status, address, courier and history.</p>
+      <label for="tln">Order number</label>
+      <div class="pxrow"><input id="tln" inputmode="numeric" placeholder="e.g. 8479"><button type="button" class="chip" id="tlbtn">Get link</button></div>
+      <div id="tlout" class="linkbox" hidden></div>
+    </div>
+    <div class="card"><h2>PostEx parcel check</h2>
+      <p class="note" style="margin:-6px 0 4px">Asks PostEx directly for a parcel's status and history.</p>
       <label for="cn">PostEx tracking number</label>
       <div class="pxrow"><input id="cn" inputmode="numeric" placeholder="e.g. 27476410002032"><button type="button" class="chip" id="pxbtn">Check</button></div>
       <pre id="pxout" hidden></pre>
-      <label for="wan" style="margin-top:14px">WhatsApp test: order number</label>
-      <div class="pxrow"><input id="wan" inputmode="numeric" placeholder="e.g. 8479"><input id="wato" inputmode="tel" placeholder="Send to 03xx…"><button type="button" class="chip" id="wabtn">Send test</button></div>
-      <pre id="waout" hidden></pre></div>
+    </div>
   </div>
-</div>
+</section>
 <script>
 (function () {
   var S = ${JSON.stringify(session)};
@@ -247,14 +317,25 @@ export function voucherPage(session) {
   function showStatus(j) {
     var row = function (k, ok, t) { return '<div><span>' + k + '</span><b class="' + (ok ? 'yes' : 'no') + '">' + t + '</b></div>'; };
     var allOn = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'].every(function (t) { return j.webhooks.indexOf(t) > -1; });
+    var on = function (t) { return j.webhooks.indexOf(t) > -1; };
     document.getElementById('stat').innerHTML = (allOn ? '' : '<button type="button" class="go" id="whbtn" style="margin:0 0 6px">Turn on order updates</button>') +
       (j.errors && j.errors.length ? '<pre>' + esc(j.errors.join('\\n')) + '</pre>' : '') +
-      row('New orders → tracking page', j.webhooks.indexOf('ORDERS_CREATE') > -1, j.webhooks.indexOf('ORDERS_CREATE') > -1 ? 'On' : 'Off') +
-      row('Fulfilled → Dispatched', j.webhooks.indexOf('FULFILLMENTS_CREATE') > -1, j.webhooks.indexOf('FULFILLMENTS_CREATE') > -1 ? 'On' : 'Off') +
-      row('Cancelled → Cancelled', j.webhooks.indexOf('ORDERS_CANCELLED') > -1, j.webhooks.indexOf('ORDERS_CANCELLED') > -1 ? 'On' : 'Off') +
-      row('PostEx token', j.postex !== false, j.postex !== false ? 'Added' : 'Missing') +
-      row('WhatsApp order message', !!(j.wa && j.wa.ready), j.wa && j.wa.ready ? 'On' : (j.wa && j.wa.missing ? 'Needs ' + j.wa.missing : 'Off')) +
-      ((j.wa && j.wa.last && j.wa.last.length) ? '<pre>' + esc(j.wa.last.map(function (m) { return m.sent_at + '  ' + m.order_name + '  ' + m.phone + '  ' + m.info; }).join('\\n')) + '</pre>' : '');
+      '<p class="grp">Orders</p>' +
+      row('New order → tracking page', on('ORDERS_CREATE'), on('ORDERS_CREATE') ? 'On' : 'Off') +
+      row('Fulfilled → Dispatched', on('FULFILLMENTS_CREATE'), on('FULFILLMENTS_CREATE') ? 'On' : 'Off') +
+      row('Cancelled → Cancelled', on('ORDERS_CANCELLED'), on('ORDERS_CANCELLED') ? 'On' : 'Off') +
+      '<p class="grp">WhatsApp</p>' +
+      row('Connected to WhatsApp API', !!(j.wa && j.wa.ready), j.wa && j.wa.ready ? 'Ready' : (j.wa && j.wa.missing ? 'Needs ' + j.wa.missing : 'Off')) +
+      row('Auto message on new orders', !!(j.wa && j.wa.auto), j.wa && j.wa.auto ? 'On' : 'Paused (test only)') +
+      '<p class="grp">Couriers</p>' +
+      row('PostEx live status', j.postex !== false, j.postex !== false ? 'Connected' : 'Token missing') +
+      row('Daraz DEX updates', true, 'Through Shopify');
+    var log = document.getElementById('walog'), last = (j.wa && j.wa.last) || [];
+    if (!last.length) { log.textContent = 'No messages sent yet.'; }
+    else {
+      log.className = 'wl';
+      log.innerHTML = last.map(function (m) { return '<div><span class="dot ' + (m.ok ? 'ok' : 'bad') + '"></span><span><b>' + esc(m.order_name || '') + '</b> · ' + esc(m.phone || '') + '</span><small>' + esc(m.sent_at || '') + ' UTC · ' + esc(m.ok ? 'Sent' : m.info) + '</small></div>'; }).join('');
+    }
     var wb = document.getElementById('whbtn');
     if (wb) wb.addEventListener('click', function () {
       wb.disabled = true; wb.textContent = 'Turning on…';
@@ -274,8 +355,28 @@ export function voucherPage(session) {
     if (!n || !to) return; out.hidden = false; out.textContent = 'Sending…';
     api('/api/wa-test?n=' + encodeURIComponent(n) + '&to=' + encodeURIComponent(to), { method: 'POST' }).then(function (j) {
       out.textContent = j.ok ? 'Sent. Check WhatsApp on ' + to + '.' : (j.error || 'Not sent');
+      api('/api/status').then(showStatus).catch(function () {});
     }).catch(function (e2) { out.textContent = e2.message; });
   });
+  function show(t) {
+    if (!document.querySelector('[data-panel="' + t + '"]')) t = 'home';
+    document.querySelectorAll('.panel').forEach(function (p) { p.hidden = p.dataset.panel !== t; });
+    document.querySelectorAll('.tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === t); });
+    try { history.replaceState(null, '', '#' + t); } catch (e) {}
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('[data-tab],[data-go]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.tab || b.dataset.go); }); });
+  show((location.hash || '#home').slice(1));
+  document.getElementById('tlbtn').addEventListener('click', function () {
+    var out = document.getElementById('tlout'), n = document.getElementById('tln').value.trim();
+    if (!n) return; out.hidden = false; out.textContent = 'Looking for order…';
+    api('/api/tracklink?n=' + encodeURIComponent(n)).then(function (j) {
+      out.innerHTML = '<b>' + esc(j.order) + '</b> · ' + esc(j.status || '') + '<br>' + esc(j.link) +
+        '<div class="acts"><a class="chip" href="' + esc(j.link) + '" target="_blank" rel="noopener">Open</a><button type="button" class="chip" id="tlcopy">Copy link</button></div>';
+      document.getElementById('tlcopy').addEventListener('click', function (e) { navigator.clipboard.writeText(j.link).then(function () { e.target.textContent = 'Copied'; }); });
+    }).catch(function (e2) { out.textContent = e2.message; });
+  });
+  document.getElementById('tln').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('tlbtn').click(); } });
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
   var LINES = { 'Unboxing video': 'Thank you for your unboxing video', 'Review video': 'Thank you for your review', 'Our mistake': 'Sorry for the trouble, this one is on us', 'Loyal customer': 'Thank you for shopping with us again' };
   function draw(v) {
