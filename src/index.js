@@ -88,6 +88,11 @@ async function adminApi(request, env, url) {
       const d = await gql(env, '{ webhookSubscriptions(first: 20) { nodes { topic } } }');
       return json({ webhooks: d.webhookSubscriptions.nodes.map((n) => n.topic), postex: !!env.POSTEX_TOKEN });
     }
+    if (url.pathname === '/api/webhooks' && request.method === 'POST') {
+      const errors = await registerWebhooks(env, `${url.origin}/webhooks`);
+      const d = await gql(env, '{ webhookSubscriptions(first: 20) { nodes { topic } } }');
+      return json({ errors, webhooks: d.webhookSubscriptions.nodes.map((n) => n.topic) });
+    }
     if (url.pathname === '/api/postex') return json(await postexInfo(env, url.searchParams.get('cn')));
     if (url.pathname !== '/api/vouchers') return json({ error: 'Not found' }, 404);
     if (request.method === 'DELETE') return json(await deleteVoucher(env, gql, url.searchParams.get('code')));

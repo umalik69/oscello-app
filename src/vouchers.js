@@ -241,14 +241,22 @@ export function voucherPage(session) {
   }
   document.getElementById('findbtn').addEventListener('click', findOrder);
   document.getElementById('o').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); findOrder(); } });
-  api('/api/status').then(function (j) {
+  function showStatus(j) {
     var row = function (k, ok, t) { return '<div><span>' + k + '</span><b class="' + (ok ? 'yes' : 'no') + '">' + t + '</b></div>'; };
-    document.getElementById('stat').innerHTML =
+    var allOn = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'].every(function (t) { return j.webhooks.indexOf(t) > -1; });
+    document.getElementById('stat').innerHTML = (allOn ? '' : '<button type="button" class="go" id="whbtn" style="margin:0 0 6px">Turn on order updates</button>') +
+      (j.errors && j.errors.length ? '<pre>' + esc(j.errors.join('\n')) + '</pre>' : '') +
       row('New orders → tracking page', j.webhooks.indexOf('ORDERS_CREATE') > -1, j.webhooks.indexOf('ORDERS_CREATE') > -1 ? 'On' : 'Off') +
       row('Fulfilled → Dispatched', j.webhooks.indexOf('FULFILLMENTS_CREATE') > -1, j.webhooks.indexOf('FULFILLMENTS_CREATE') > -1 ? 'On' : 'Off') +
       row('Cancelled → Cancelled', j.webhooks.indexOf('ORDERS_CANCELLED') > -1, j.webhooks.indexOf('ORDERS_CANCELLED') > -1 ? 'On' : 'Off') +
-      row('PostEx token', j.postex, j.postex ? 'Added' : 'Missing');
-  }).catch(function (e2) { document.getElementById('stat').textContent = e2.message; });
+      row('PostEx token', j.postex !== false, j.postex !== false ? 'Added' : 'Missing');
+    var wb = document.getElementById('whbtn');
+    if (wb) wb.addEventListener('click', function () {
+      wb.disabled = true; wb.textContent = 'Turning on…';
+      api('/api/webhooks', { method: 'POST' }).then(showStatus).catch(function (e2) { wb.disabled = false; wb.textContent = 'Turn on order updates'; alert(e2.message); });
+    });
+  }
+  api('/api/status').then(showStatus).catch(function (e2) { document.getElementById('stat').textContent = e2.message; });
   document.getElementById('pxbtn').addEventListener('click', function () {
     var out = document.getElementById('pxout'), cn = document.getElementById('cn').value.trim();
     if (!cn) return; out.hidden = false; out.textContent = 'Asking PostEx…';
