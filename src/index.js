@@ -306,11 +306,9 @@ async function onOrderCreate(env, o) {
   await setOrderLink(env, o.admin_graphql_api_id, env.TRACK_BASE + handle);
   if (waReady(env)) {
     try {
-      await sendOrderMessage(env, orderPhone(o), {
-        firstName: (o.customer && o.customer.first_name) || ship.first_name || '',
-        order: o.name, items: orderItems(o).replace(/\n/g, ', '), total: money(o.total_price),
-        address: formatAddress(ship), handle,
-      });
+      const p = await orderMessageParams(env, o.order_number);
+      if (p.error) throw new Error(p.error);
+      await sendOrderMessage(env, orderPhone(o), { ...p, handle });
     } catch (err) { console.error('WhatsApp', err.message); }
   }
 }
@@ -327,7 +325,9 @@ async function orderMessageParams(env, n) {
   const d = await gql(env, `query($q: String!) { orders(first: 1, query: $q) { nodes { name phone
       totalPriceSet { shopMoney { amount } }
       customer { firstName } shippingAddress { firstName phone address1 address2 city province }
-      billingAddress { phone } lineItems(first: 20) { nodes { title variantTitle quantity } } } } }`, { q: `name:#${num}` });
+      billingAddress { phone } lineItems(first: 20) { nodes { title variantTitle quantity image { url }
+        product { featuredMedia { preview { image { url } } } } } } } }
+      }`, { q: `name:#${num}` });
   const o = d.orders.nodes[0];
   if (!o) return { error: `Order #${num} not found.` };
   const ship = o.shippingAddress || {};
@@ -338,7 +338,29 @@ async function orderMessageParams(env, n) {
     order: o.name, items, total: money(o.totalPriceSet.shopMoney.amount),
     address: formatAddress({ address1: ship.address1, address2: ship.address2, city: ship.city, province: ship.province }),
     handle: await trackHandle(o.name, phone),
+    image: firstImage(o.lineItems.nodes) || env.WA_FALLBACK_IMAGE || '',
   };
+}
+
+// The first product photo in the order (variant photo first), as a JPG that WhatsApp accepts.
+function firstImage(items) {
+  for (const li of items) {
+    const url = (li.image && li.image.url) ||
+      (li.product && li.product.featuredMedia && li.product.featuredMedia.preview && li.product.featuredMedia.preview.image && li.product.featuredMedia.preview.image.url);
+    if (url) return jpg(url);
+  }
+  return '';
+}
+
+
+// Shopify's CDN can turn any photo into a 1000px JPG; WhatsApp takes JPG and PNG only (no WebP).
+function jpg(url) {
+  try {
+    const u = new URL(url);
+    u.searchParams.set('width', '1000');
+    u.searchParams.set('format', 'pjpg');
+    return u.toString();
+  } catch { return url; }
 }
 
 async function orderForHandle(env, orderId) {

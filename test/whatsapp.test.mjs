@@ -30,3 +30,13 @@ test('sends through the Cloud API and logs the result', async () => {
   assert.equal(sent[0].init.headers.authorization, 'Bearer t');
   assert.ok(!waReady({ ...env, WA_TEMPLATE: '' }));
 });
+
+test('product photo goes in the header and long text is cut', () => {
+  const m = templateMessage({ WA_TEMPLATE: 't' }, '923001234567',
+    { firstName: 'A', order: '#1', items: 'x'.repeat(300), total: '1', address: 'y', handle: 'osc-1-aaaaaaaa', image: 'https://cdn.shopify.com/a.jpg?format=pjpg' });
+  assert.equal(m.template.components[0].type, 'header');
+  assert.equal(m.template.components[0].parameters[0].image.link, 'https://cdn.shopify.com/a.jpg?format=pjpg');
+  assert.equal(m.template.components[1].parameters[2].text.length, 120);
+  const n = templateMessage({ WA_TEMPLATE: 't' }, '9230', { order: '#1', handle: 'h' });
+  assert.equal(n.template.components[0].type, 'body');
+});

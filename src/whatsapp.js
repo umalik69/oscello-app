@@ -8,9 +8,19 @@ export function waReady(env) {
   return !!(env.WA_TOKEN && env.WA_PHONE_NUMBER_ID && env.WA_TEMPLATE);
 }
 
-// Body: {{1}} first name, {{2}} order number, {{3}} items, {{4}} total, {{5}} address.
+// Header: product photo. Body: {{1}} first name, {{2}} order number, {{3}} items, {{4}} total, {{5}} address.
 export function templateMessage(env, to, p) {
-  const text = (v) => ({ type: 'text', text: String(v || '-').replace(/\s*\n\s*/g, ', ').replace(/\s{2,}/g, ' ').slice(0, 300) });
+  const text = (v, max = 150) => {
+    let t = String(v || '-').replace(/\s*\n\s*/g, ', ').replace(/\s{2,}/g, ' ').trim();
+    if (t.length > max) t = t.slice(0, max - 1).trimEnd() + '…';
+    return { type: 'text', text: t || '-' };
+  };
+  const components = [];
+  if (env.WA_HEADER_IMAGE !== 'off' && p.image) components.push({ type: 'header', parameters: [{ type: 'image', image: { link: p.image } }] });
+  components.push(
+    { type: 'body', parameters: [text(p.firstName || 'there', 40), text(p.order, 20), text(p.items, 120), text(p.total, 20), text(p.address, 150)] },
+    { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: p.handle }] },
+  );
   return {
     messaging_product: 'whatsapp',
     to,
@@ -18,10 +28,7 @@ export function templateMessage(env, to, p) {
     template: {
       name: env.WA_TEMPLATE,
       language: { code: env.WA_TEMPLATE_LANG || 'en' },
-      components: [
-        { type: 'body', parameters: [text(p.firstName || 'there'), text(p.order), text(p.items), text(p.total), text(p.address)] },
-        { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: p.handle }] },
-      ],
+      components,
     },
   };
 }
