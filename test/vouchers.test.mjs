@@ -55,3 +55,16 @@ test('voucher page builds valid script', () => {
   assert.doesNotThrow(() => new Function(js));
   assert.ok(html.includes('"123.abc"'));
 });
+
+test('delete removes the Shopify code and the record', async () => {
+  const { deleteVoucher, findOrder } = await import('../src/vouchers.js');
+  const ran = [];
+  const db = { prepare: (sql) => ({ run: async () => ({}), bind: () => ({ first: async () => ({ discount_id: 'gid://shopify/DiscountCodeNode/9' }), run: async () => { ran.push(sql); return {}; } }) }) };
+  let deletedId;
+  const gql = async (env, q, v) => { deletedId = v.id; return { discountCodeDelete: { deletedCodeDiscountId: v.id, userErrors: [] } }; };
+  await deleteVoucher({ DB: db }, gql, 'OSC-ABCD');
+  assert.equal(deletedId, 'gid://shopify/DiscountCodeNode/9');
+  assert.ok(ran.some((s) => s.startsWith('DELETE FROM vouchers')));
+  const o = await findOrder({}, async (e, q, v) => { assert.equal(v.q, 'name:#8475'); return { orders: { nodes: [{ name: '#8475', phone: null, customer: { firstName: 'Umair', lastName: 'Khan' }, shippingAddress: { phone: '03126943683' } }] } }; }, '#8475');
+  assert.deepEqual(o, { order: '#8475', name: 'Umair Khan', phone: '03126943683' });
+});

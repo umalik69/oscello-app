@@ -9,7 +9,7 @@ import {
   trackHandle, orderPhone, orderItems, startStatus, courierUrl,
   verifyWebhook, verifyQuery, validShop, makeSession, checkSession,
 } from './lib.js';
-import { voucherPage, checkInput, createVoucher, listVouchers } from './vouchers.js';
+import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
 const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
 
@@ -21,7 +21,7 @@ export default {
       if (url.pathname === '/auth') return await startAuth(url, env);
       if (url.pathname === '/auth/callback') return await finishAuth(url, env);
       if (url.pathname === '/webhooks' && request.method === 'POST') return await webhook(request, env);
-      if (url.pathname === '/api/vouchers') return await vouchersApi(request, env);
+      if (url.pathname.startsWith('/api/')) return await adminApi(request, env, url);
       return text('Not found', 404);
     } catch (err) {
       console.error(err);
@@ -76,10 +76,21 @@ function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
 }
 
-async function vouchersApi(request, env) {
+async function adminApi(request, env, url) {
   const ok = await checkSession(env.SHOPIFY_CLIENT_SECRET, env.SHOP, request.headers.get('x-osc-session'));
   if (!ok) return json({ error: 'Please open Oscello Helper again from Shopify admin.' }, 401);
   try {
+    if (url.pathname === '/api/order') {
+      const r = await findOrder(env, gql, url.searchParams.get('n'));
+      return json(r, r.error ? 404 : 200);
+    }
+    if (url.pathname === '/api/status') {
+      const d = await gql(env, '{ webhookSubscriptions(first: 20) { nodes { topic } } }');
+      return json({ webhooks: d.webhookSubscriptions.nodes.map((n) => n.topic), postex: !!env.POSTEX_TOKEN });
+    }
+    if (url.pathname === '/api/postex') return json(await postexInfo(env, url.searchParams.get('cn')));
+    if (url.pathname !== '/api/vouchers') return json({ error: 'Not found' }, 404);
+    if (request.method === 'DELETE') return json(await deleteVoucher(env, gql, url.searchParams.get('code')));
     if (request.method === 'GET') return json({ vouchers: await listVouchers(env, gql) });
     if (request.method === 'POST') {
       const input = checkInput(await request.json());
@@ -311,6 +322,19 @@ async function refreshCouriers(env) {
       console.error(`PostEx ${cn}:`, err.message);
     }
   }
+}
+
+async function postexInfo(env, cn) {
+  if (!env.POSTEX_TOKEN) throw new Error('PostEx token is not added in Cloudflare yet.');
+  cn = String(cn || '').trim();
+  if (!cn) throw new Error('Write a tracking number.');
+  const res = await fetch(env.POSTEX_TRACK_URL.replace('{cn}', encodeURIComponent(cn)), { headers: { token: env.POSTEX_TOKEN } });
+  const raw = await res.text();
+  let j; try { j = JSON.parse(raw); } catch { throw new Error(`PostEx ${res.status}: ${raw.slice(0, 200)}`); }
+  if (!res.ok) throw new Error(`PostEx ${res.status}: ${j.statusMessage || raw.slice(0, 200)}`);
+  const dist = j.dist || {};
+  const history = (dist.transactionStatusHistory || []).map((h) => `${h.transactionStatusMessageCode || ''} ${h.transactionStatusMessage || ''}`.trim());
+  return { status: dist.transactionStatus || j.statusMessage || '', delivered: history.some((h) => h.startsWith('0005')) || String(dist.transactionStatus || '').toLowerCase() === 'delivered', history };
 }
 
 // Reads PostEx's tracking reply and looks for a delivered status.

@@ -90,6 +90,33 @@ export async function listVouchers(env, gql) {
   });
 }
 
+export async function deleteVoucher(env, gql, code) {
+  await table(env);
+  const row = await env.DB.prepare('SELECT discount_id FROM vouchers WHERE code = ?').bind(code).first();
+  if (!row) return { ok: true };
+  const d = await gql(env, `mutation($id: ID!) { discountCodeDelete(id: $id) { deletedCodeDiscountId userErrors { message } } }`, { id: row.discount_id });
+  const ue = d.discountCodeDelete.userErrors;
+  if (ue.length && !ue.some((e) => /not exist|not found/i.test(e.message))) throw new Error(ue.map((e) => e.message).join('; '));
+  await env.DB.prepare('DELETE FROM vouchers WHERE code = ?').bind(code).run();
+  return { ok: true };
+}
+
+export async function findOrder(env, gql, number) {
+  const n = String(number || '').replace(/\D/g, '');
+  if (!n) return { error: 'Write the order number.' };
+  const d = await gql(env, `query($q: String!) { orders(first: 1, query: $q) { nodes {
+    name phone
+    customer { firstName lastName defaultPhoneNumber { phoneNumber } }
+    shippingAddress { firstName lastName phone } billingAddress { phone } } } }`, { q: `name:#${n}` });
+  const o = d.orders.nodes[0];
+  if (!o) return { error: `Order #${n} not found.` };
+  const c = o.customer || {};
+  const sa = o.shippingAddress || {};
+  const name = [c.firstName || sa.firstName, c.lastName || sa.lastName].filter(Boolean).join(' ');
+  const phone = o.phone || sa.phone || (o.billingAddress && o.billingAddress.phone) || (c.defaultPhoneNumber && c.defaultPhoneNumber.phoneNumber) || '';
+  return { order: o.name, name, phone };
+}
+
 export function voucherPage(session) {
   return `
 <style>
@@ -121,11 +148,21 @@ export function voucherPage(session) {
   .st{padding:2px 10px;border-radius:20px;font-size:12px}
   .Used{background:#E6F6EC;color:#1B7A3A}.Waiting{background:#EFE6FB;color:#4B2580}.Expired,.Deleted{background:#f2f2f2;color:#777}
   .empty{color:#8a7aa3;font-size:14px}
+  .find{display:grid;grid-template-columns:1fr auto;gap:8px}
+  .hint{font-size:13px;margin:6px 0 0;color:#4B2580}.hint.bad{color:#B3261E}
+  .del{border:0;background:none;color:#B3261E;cursor:pointer;font:inherit;font-size:13px;padding:4px 6px}
+  .stat{display:grid;gap:8px;font-size:14px}.stat div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #f3eef9;padding:6px 0}
+  .yes{color:#1B7A3A}.no{color:#B3261E}
+  .pxrow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
+  pre{white-space:pre-wrap;font-size:13px;background:#F6F1FC;border-radius:12px;padding:10px;margin:10px 0 0}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
 <div class="wrap">
   <form class="card" id="f">
     <h2>New voucher</h2>
+    <label for="o">Order number (fills name and number)</label>
+    <div class="find"><input id="o" inputmode="numeric" placeholder="e.g. 8475" autocomplete="off"><button type="button" class="chip" id="findbtn">Find</button></div>
+    <p class="hint" id="findmsg" hidden></p>
     <div class="row">
       <div><label for="n">Customer name</label><input id="n" autocomplete="off" required></div>
       <div><label for="p">WhatsApp number</label><input id="p" inputmode="tel" placeholder="0300 1234567"></div>
@@ -153,6 +190,10 @@ export function voucherPage(session) {
       </div>
     </div>
     <div class="card"><h2 style="font-size:18px">Recent vouchers</h2><div id="list" class="empty">Loading…</div></div>
+    <div class="card"><h2 style="font-size:18px">App check</h2><div class="stat" id="stat">Checking…</div>
+      <label for="cn">PostEx tracking number</label>
+      <div class="pxrow"><input id="cn" inputmode="numeric" placeholder="e.g. 27476410002032"><button type="button" class="chip" id="pxbtn">Check</button></div>
+      <pre id="pxout" hidden></pre></div>
   </div>
 </div>
 <script>
@@ -177,23 +218,90 @@ export function voucherPage(session) {
       var el = document.getElementById('list');
       if (!j.vouchers.length) { el.textContent = 'No vouchers yet.'; return; }
       el.className = '';
-      el.innerHTML = '<table><tr><th>Code</th><th>Customer</th><th>Off</th><th>Reason</th><th>Status</th></tr>' +
-        j.vouchers.map(function (v) { return '<tr><td><b>' + esc(v.code) + '</b></td><td>' + esc(v.name) + '</td><td>' + v.percent + '%</td><td>' + esc(v.reason) + '</td><td><span class="st ' + v.status + '">' + v.status + '</span></td></tr>'; }).join('') + '</table>';
+      el.innerHTML = '<table><tr><th>Code</th><th>Customer</th><th>Off</th><th>Reason</th><th>Status</th><th></th></tr>' +
+        j.vouchers.map(function (v) { return '<tr><td><b>' + esc(v.code) + '</b></td><td>' + esc(v.name) + '</td><td>' + v.percent + '%</td><td>' + esc(v.reason) + '</td><td><span class="st ' + v.status + '">' + v.status + '</span></td><td>' + (v.status === 'Used' ? '' : '<button type="button" class="del" data-del="' + esc(v.code) + '">Delete</button>') + '</td></tr>'; }).join('') + '</table>';
     }).catch(function (e) { document.getElementById('list').textContent = e.message; });
   }
+  document.getElementById('list').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-del]'); if (!b) return;
+    var code = b.dataset.del;
+    if (!confirm('Delete voucher ' + code + '? It will stop working on the store too.')) return;
+    b.disabled = true; b.textContent = 'Deleting…';
+    api('/api/vouchers?code=' + encodeURIComponent(code), { method: 'DELETE' }).then(load).catch(function (e2) { alert(e2.message); b.disabled = false; b.textContent = 'Delete'; });
+  });
+  function findOrder() {
+    var n = document.getElementById('o').value, m = document.getElementById('findmsg');
+    if (!n.trim()) return;
+    m.hidden = false; m.className = 'hint'; m.textContent = 'Looking for order…';
+    api('/api/order?n=' + encodeURIComponent(n)).then(function (j) {
+      if (j.name) document.getElementById('n').value = j.name;
+      if (j.phone) document.getElementById('p').value = j.phone;
+      m.textContent = 'Found ' + j.order + (j.name ? ' · ' + j.name : '') + (j.phone ? '' : ' (no phone on this order)');
+    }).catch(function (e2) { m.className = 'hint bad'; m.textContent = e2.message; });
+  }
+  document.getElementById('findbtn').addEventListener('click', findOrder);
+  document.getElementById('o').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); findOrder(); } });
+  api('/api/status').then(function (j) {
+    var row = function (k, ok, t) { return '<div><span>' + k + '</span><b class="' + (ok ? 'yes' : 'no') + '">' + t + '</b></div>'; };
+    document.getElementById('stat').innerHTML =
+      row('New orders → tracking page', j.webhooks.indexOf('ORDERS_CREATE') > -1, j.webhooks.indexOf('ORDERS_CREATE') > -1 ? 'On' : 'Off') +
+      row('Fulfilled → Dispatched', j.webhooks.indexOf('FULFILLMENTS_CREATE') > -1, j.webhooks.indexOf('FULFILLMENTS_CREATE') > -1 ? 'On' : 'Off') +
+      row('Cancelled → Cancelled', j.webhooks.indexOf('ORDERS_CANCELLED') > -1, j.webhooks.indexOf('ORDERS_CANCELLED') > -1 ? 'On' : 'Off') +
+      row('PostEx token', j.postex, j.postex ? 'Added' : 'Missing');
+  }).catch(function (e2) { document.getElementById('stat').textContent = e2.message; });
+  document.getElementById('pxbtn').addEventListener('click', function () {
+    var out = document.getElementById('pxout'), cn = document.getElementById('cn').value.trim();
+    if (!cn) return; out.hidden = false; out.textContent = 'Asking PostEx…';
+    api('/api/postex?cn=' + encodeURIComponent(cn)).then(function (j) {
+      out.textContent = 'Status: ' + (j.status || '-') + (j.delivered ? '  (Delivered)' : '') + '\\n' + (j.history || []).join('\\n');
+    }).catch(function (e2) { out.textContent = e2.message; });
+  });
   function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  var LINES = { 'Unboxing video': 'Thank you for your unboxing video', 'Review video': 'Thank you for your review', 'Our mistake': 'Sorry for the trouble, this one is on us', 'Loyal customer': 'Thank you for shopping with us again' };
   function draw(v) {
-    var c = document.getElementById('cv').getContext('2d');
-    var g = c.createLinearGradient(0, 0, 1080, 1080); g.addColorStop(0, '#2A1450'); g.addColorStop(.55, '#4B2580'); g.addColorStop(1, '#8E52D6');
-    c.fillStyle = g; c.fillRect(0, 0, 1080, 1080);
-    c.fillStyle = 'rgba(255,255,255,.06)'; c.beginPath(); c.arc(930, 150, 260, 0, 7); c.fill();
-    c.fillStyle = '#fff'; c.font = '500 44px Jost, Arial, sans-serif'; c.letterSpacing = '14px'; c.fillText('OSCELLO', 96, 150); c.letterSpacing = '0px';
-    c.fillStyle = '#D6A8F8'; c.font = '400 44px Jost, Arial, sans-serif'; c.fillText('A gift for ' + v.name, 96, 330);
-    c.fillStyle = '#fff'; c.font = '600 190px Jost, Arial, sans-serif'; c.fillText(v.percent + '% off', 90, 520);
-    c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '400 40px Jost, Arial, sans-serif'; c.fillText('your next order at oscello.com', 96, 600);
-    c.fillStyle = '#fff'; rr(c, 96, 680, 560, 140, 30); c.fill();
-    c.fillStyle = '#3A1C63'; c.font = '600 76px Jost, Arial, sans-serif'; c.letterSpacing = '8px'; c.fillText(v.code, 136, 778); c.letterSpacing = '0px';
-    c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '400 34px Jost, Arial, sans-serif'; c.fillText('One use only · valid until ' + day(v.endsAt), 96, 900);
+    var c = document.getElementById('cv').getContext('2d'), W = 1080, F = 'Jost, Arial, sans-serif';
+    c.clearRect(0, 0, W, W);
+    var bg = c.createLinearGradient(0, 0, W, W); bg.addColorStop(0, '#F3E8FD'); bg.addColorStop(1, '#E2C8FA');
+    c.fillStyle = bg; c.fillRect(0, 0, W, W);
+    // ticket body with notches
+    var x = 70, y = 110, w = 940, h = 860, r = 44, ny = 650, nr = 34;
+    c.save(); c.shadowColor = 'rgba(58,28,99,.35)'; c.shadowBlur = 50; c.shadowOffsetY = 24;
+    c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r);
+    c.lineTo(x + w, ny - nr); c.arc(x + w, ny, nr, -Math.PI / 2, Math.PI / 2, true);
+    c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r);
+    c.lineTo(x, ny + nr); c.arc(x, ny, nr, Math.PI / 2, -Math.PI / 2, true);
+    c.arcTo(x, y, x + w, y, r); c.closePath();
+    var g = c.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, '#1E0A3C'); g.addColorStop(.5, '#4B2580'); g.addColorStop(1, '#9A5CE0');
+    c.fillStyle = g; c.fill(); c.restore();
+    c.save(); c.clip();
+    // soft glows
+    var gl = c.createRadialGradient(880, 220, 10, 880, 220, 360); gl.addColorStop(0, 'rgba(255,214,140,.35)'); gl.addColorStop(1, 'rgba(255,214,140,0)');
+    c.fillStyle = gl; c.fillRect(x, y, w, h);
+    var gl2 = c.createRadialGradient(200, 900, 10, 200, 900, 380); gl2.addColorStop(0, 'rgba(214,168,248,.35)'); gl2.addColorStop(1, 'rgba(214,168,248,0)');
+    c.fillStyle = gl2; c.fillRect(x, y, w, h);
+    // fine diagonal lines
+    c.strokeStyle = 'rgba(255,255,255,.05)'; c.lineWidth = 2;
+    for (var i = -W; i < W * 2; i += 36) { c.beginPath(); c.moveTo(i, y); c.lineTo(i + 500, y + h); c.stroke(); }
+    c.restore();
+    var gold = c.createLinearGradient(130, 0, 700, 0); gold.addColorStop(0, '#F6DFA4'); gold.addColorStop(.5, '#E7BE6A'); gold.addColorStop(1, '#FBE9BE');
+    c.fillStyle = '#fff'; c.font = '500 40px ' + F; c.letterSpacing = '16px'; c.fillText('OSCELLO', 130, 200); c.letterSpacing = '0px';
+    c.fillStyle = gold; c.font = '500 26px ' + F; c.letterSpacing = '6px'; c.textAlign = 'right'; c.fillText('GIFT VOUCHER', x + w - 60, 200); c.textAlign = 'left'; c.letterSpacing = '0px';
+    c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '400 40px ' + F; c.fillText('A gift for ' + v.name, 130, 320);
+    c.fillStyle = gold; c.font = '600 200px ' + F; c.fillText(v.percent + '%', 122, 510);
+    var pw = c.measureText(v.percent + '%').width;
+    c.fillStyle = '#fff'; c.font = '500 86px ' + F; c.fillText('OFF', 150 + pw, 510);
+    c.fillStyle = 'rgba(255,255,255,.82)'; c.font = '400 36px ' + F; c.fillText((LINES[v.reason] || 'Your next order at oscello.com'), 130, 580);
+    // dashed tear line
+    c.setLineDash([16, 14]); c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(x + nr + 16, ny); c.lineTo(x + w - nr - 16, ny); c.stroke(); c.setLineDash([]);
+    // code box
+    c.fillStyle = '#fff'; rr(c, 130, 700, 540, 130, 26); c.fill();
+    c.fillStyle = '#7a6a92'; c.font = '500 22px ' + F; c.letterSpacing = '5px'; c.fillText('YOUR CODE', 162, 744); c.letterSpacing = '0px';
+    c.fillStyle = '#2A1450'; c.font = '600 64px ' + F; c.letterSpacing = '7px'; c.fillText(v.code, 160, 808); c.letterSpacing = '0px';
+    c.fillStyle = gold; c.font = '500 30px ' + F; c.fillText('oscello.com', 720, 760);
+    c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '400 26px ' + F; c.fillText('One use only', 720, 800);
+    c.fillText('Valid until ' + day(v.endsAt), 720, 836);
+    c.fillStyle = 'rgba(255,255,255,.6)'; c.font = '400 26px ' + F; c.fillText('Use it at checkout on your next order.', 130, 910);
   }
   var cur = null;
   document.getElementById('f').addEventListener('submit', function (e) {
@@ -202,7 +310,7 @@ export function voucherPage(session) {
     var btn = document.getElementById('go'); btn.disabled = true; btn.textContent = 'Making voucher…';
     var body = { name: document.getElementById('n').value, phone: document.getElementById('p').value, percent: pick.percent, days: pick.days, reason: pick.reason };
     api('/api/vouchers', { method: 'POST', body: JSON.stringify(body) }).then(function (v) {
-      cur = Object.assign({ name: body.name.trim(), percent: body.percent }, v);
+      cur = Object.assign({ name: body.name.trim(), percent: body.percent, reason: body.reason }, v);
       document.getElementById('out').hidden = false;
       document.getElementById('code').textContent = v.code;
       (document.fonts ? document.fonts.load('600 76px Jost, Arial, sans-serif') : Promise.resolve()).then(function () { draw(cur); });
