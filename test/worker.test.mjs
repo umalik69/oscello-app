@@ -29,7 +29,7 @@ test('new order creates its tracking page and saves the link', async () => {
   assert.equal(res.status, 200);
   assert.equal(calls[0].variables.h.handle, 'osc-8475-5a1f2d6a');
   const f = Object.fromEntries(calls[0].variables.m.fields.map((x) => [x.key, x.value]));
-  assert.deepEqual(f, { order_name: '#8475', first_name: 'Umair', status: 'Confirmation pending', city: 'Lahore', items: 'Cat Paw Gloves (Pink) × 1' });
+  assert.deepEqual(f, { order_name: '#8475', first_name: 'Umair', status: 'Confirmation pending', city: 'Lahore', address: 'Lahore', items: 'Cat Paw Gloves (Pink) × 1' });
   assert.equal(calls[1].variables.m[0].value, 'https://oscello.com/pages/track/osc-8475-5a1f2d6a');
 });
 

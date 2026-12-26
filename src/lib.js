@@ -111,3 +111,43 @@ export async function checkSession(secret, shop, token, now = Date.now()) {
   if (!exp || !sig || Number(exp) < now) return false;
   return safeEqual(sig, await hexHmac(secret, `${shop}|${exp}`));
 }
+
+// One address as the tracking page shows it: one part per line.
+export function formatAddress(a) {
+  if (!a) return '';
+  const parts = [a.address1, a.address2, [a.city, a.province].filter(Boolean).join(', ')]
+    .map((p) => String(p || '').trim()).filter(Boolean);
+  return parts.join('\n');
+}
+
+const STOP_EDIT = ['dispatched', 'delivered', 'cancelled'];
+// The customer can change the address only until the parcel leaves.
+export function canEditAddress(status) {
+  return !STOP_EDIT.includes(String(status || '').trim().toLowerCase());
+}
+
+function clean(v, max) {
+  return String(v == null ? '' : v).replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+// Checks what the customer typed on the tracking page.
+export function checkAddressInput(b) {
+  b = b || {};
+  const handle = String(b.handle || '');
+  if (!/^osc-\d{1,10}-[0-9a-f]{8}$/.test(handle)) return { error: 'This tracking link is not valid.' };
+  const house = clean(b.house, 120);
+  const area = clean(b.area, 120);
+  const landmark = clean(b.landmark, 100);
+  const city = clean(b.city, 60);
+  const phone2 = clean(b.phone2, 20).replace(/[^\d+ -]/g, '');
+  if (house.length < 3) return { error: 'Write your house number and street.' };
+  if (area.length < 3) return { error: 'Write your area and road.' };
+  if (city.length < 2) return { error: 'Write your city.' };
+  return { handle, house, area, landmark, city, phone2 };
+}
+
+// address2 carries the area, the landmark and the extra phone, so the courier sees all of it.
+export function addressLines(i) {
+  const address2 = [i.area, i.landmark && `Near ${i.landmark}`, i.phone2 && `Extra phone ${i.phone2}`].filter(Boolean).join(', ');
+  return { address1: i.house, address2, city: i.city };
+}

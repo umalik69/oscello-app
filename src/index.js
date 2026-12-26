@@ -6,9 +6,10 @@
 // - Every 3 hours -> asks PostEx for dispatched parcels and marks delivered ones "Delivered".
 
 import {
-  trackHandle, orderPhone, orderItems, startStatus, courierUrl,
+  trackHandle, orderPhone, orderItems, startStatus, courierUrl, formatAddress,
   verifyWebhook, verifyQuery, validShop, makeSession, checkSession,
 } from './lib.js';
+import { changeAddress, cors } from './address.js';
 import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
 const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
@@ -21,6 +22,13 @@ export default {
       if (url.pathname === '/auth') return await startAuth(url, env);
       if (url.pathname === '/auth/callback') return await finishAuth(url, env);
       if (url.pathname === '/webhooks' && request.method === 'POST') return await webhook(request, env);
+      if (url.pathname === '/track/address') {
+        try { return await changeAddress(request, env, gql); } catch (err) {
+          console.error(err);
+          return new Response(JSON.stringify({ error: 'We could not save it right now. Please try again or message us on WhatsApp.' }),
+            { status: 500, headers: { 'content-type': 'application/json', ...cors(request) } });
+        }
+      }
       if (url.pathname.startsWith('/api/')) return await adminApi(request, env, url);
       return text('Not found', 404);
     } catch (err) {
@@ -275,6 +283,7 @@ async function onOrderCreate(env, o) {
     first_name: (o.customer && o.customer.first_name) || ship.first_name || '',
     status: startStatus(o),
     city: ship.city || '',
+    address: formatAddress(ship),
     items: orderItems(o),
   });
   await setOrderLink(env, o.admin_graphql_api_id, env.TRACK_BASE + handle);
