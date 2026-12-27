@@ -191,37 +191,113 @@ export function voucherPage(session) {
   @media(max-width:640px){
     .top{padding:10px 12px}
     .brand{display:none}
-    .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;overflow:visible}
-    .tab{padding:9px 4px;font-size:13px;text-align:center}
+    .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;overflow:visible}
+    .tab{padding:9px 2px;font-size:12px;text-align:center;position:relative}
+    .tbadge{position:absolute;top:-4px;right:-2px;margin:0;min-width:16px;line-height:16px;font-size:10px}
     .tab .l{display:none}.tab .s{display:inline}
     .panel{padding:12px}
     .card{padding:16px}
     h2{font-size:19px}
   }
+  .hello h1{margin:4px 0 2px;font-size:24px;font-weight:500}
+  .hcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:14px}
+  .hcard{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:#fff;border:1px solid #EDE3F8;border-radius:20px;padding:18px;font:inherit;color:#24123D;cursor:pointer;box-shadow:0 10px 30px -24px rgba(58,28,99,.6);min-height:170px}
+  .hcard:hover{border-color:#C9B3EA}
+  .hcard b{font-size:18px;font-weight:600}.hcard small{color:#6B5A84;font-size:14px;line-height:1.4}
+  .hic{width:42px;height:42px;border-radius:12px;background:#F1E6FD;display:grid;place-items:center;color:#4B2580}
+  .hic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .hmeta{margin-top:auto;font-size:13px;font-weight:600;color:#4B2580}.hmeta.warn{color:#A86A00}.hmeta.soon{color:#8A7AA3}
+  .tbadge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:#E8A33D;color:#fff;font-size:11px;line-height:18px}
+  .toolhead h2{margin:0}.toolhead{margin-bottom:12px}
+  .phead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start}
+  .pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+  .pstats div{background:#F8F3FD;border-radius:14px;padding:10px 12px}.pstats span{font-size:12px;color:#6B5A84}.pstats b{display:block;font-size:22px;font-weight:500}
+  .pbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #F1EAF9;border-bottom:1px solid #F1EAF9}
+  .pall{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;color:#24123D}.pall input{width:18px;height:18px;accent-color:#4B2580}
+  .pacts{display:flex;flex-wrap:wrap;gap:8px}
+  .go.small,.btn.small{width:auto;margin:0;min-height:42px;padding:0 16px;font-size:14px}
+  .btn.bad{color:#B3261E;border-color:#E7B4AE}
+  .prow{display:grid;grid-template-columns:28px 64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #F3EEF9}
+  .prow input{width:18px;height:18px;accent-color:#4B2580}
+  .pthumb{width:64px;height:80px;border-radius:10px;border:1px solid #E1D3F4;background:#F3FBF5;display:grid;place-items:center;cursor:pointer;padding:0;overflow:hidden}
+  .pthumb img{width:100%;height:100%;object-fit:cover}
+  .pmain b{font-weight:600}.pmain small{display:block;color:#6B5A84;font-size:13px;line-height:1.45}
+  .pwarn{color:#B3261E;font-size:12px;font-weight:600}
+  .pmoney{text-align:right;font-size:13px;color:#6B5A84}.pmoney b{display:block;font-size:16px;color:#24123D}
+  .pbadge{display:inline-block;margin-top:4px;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:600}
+  .pb-waiting{background:#FDF0C9;color:#7A5300}.pb-p100,.pb-full{background:#E3F4E8;color:#1B5E2F}.pb-fake{background:#FCE8E6;color:#9B2C1F}
+  .pmodal{position:fixed;inset:0;z-index:50;background:rgba(20,10,35,.7);display:grid;place-items:center;padding:16px}
+  .pmodal[hidden]{display:none}
+  .pmbox{position:relative;max-width:min(520px,100%);max-height:90vh}.pmbox img{max-width:100%;max-height:86vh;border-radius:12px;display:block;background:#fff}
+  .pmx{position:absolute;top:-14px;right:-14px;width:36px;height:36px;border-radius:50%;border:0;background:#fff;font-size:22px;cursor:pointer}
+  .soonbox{max-width:720px}
+  @media(max-width:640px){.prow{grid-template-columns:24px 56px minmax(0,1fr)}.pmoney{grid-column:3;text-align:left}.hcards{grid-template-columns:1fr 1fr}.hcard{min-height:0;padding:14px}.hcard small{display:none}}
   .dot{width:9px;height:9px;border-radius:50%;margin-top:6px}.dot.ok{background:#1B7A3A}.dot.bad{background:#B3261E}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
 <header class="top">
   <div class="brand"><span class="logo">O</span><div><b>Oscello Helper</b><small>Store back office · oscello.com</small></div></div>
   <nav class="tabs" role="tablist">
-    <button type="button" class="tab" data-tab="home"><span class="l">Overview</span><span class="s">Home</span></button>
+    <button type="button" class="tab" data-tab="home">Home</button>
+    <button type="button" class="tab" data-tab="payments">Payments<span class="tbadge" id="paybadge" hidden></span></button>
     <button type="button" class="tab" data-tab="vouchers">Vouchers</button>
-    <button type="button" class="tab" data-tab="whatsapp">WhatsApp</button>
-    <button type="button" class="tab" data-tab="tracking"><span class="l">Order tracking</span><span class="s">Tracking</span></button>
+    <button type="button" class="tab" data-tab="visitors">Visitors</button>
+    <button type="button" class="tab" data-tab="tools">Tools</button>
   </nav>
 </header>
 
 <section class="panel" data-panel="home">
-  <div class="grid2">
-    <div class="card"><h2>Store automation</h2><p class="note" style="margin:-6px 0 12px">What runs by itself when orders come in.</p><div class="stat" id="stat">Checking…</div></div>
-    <div class="card"><h2>Quick actions</h2>
-      <div class="qa">
-        <button type="button" class="qbtn" data-go="vouchers"><b>Make a voucher</b><small>Discount code and image for a customer</small></button>
-        <button type="button" class="qbtn" data-go="whatsapp"><b>Test WhatsApp</b><small>Send the order message to your own number</small></button>
-        <button type="button" class="qbtn" data-go="tracking"><b>Get a tracking link</b><small>Customer's own page, or check a PostEx parcel</small></button>
+  <div class="hello"><h1>Assalam o Alaikum, Usama</h1><p class="note">What do you want to do today?</p></div>
+  <div class="hcards">
+    <button type="button" class="hcard" data-go="payments">
+      <span class="hic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/></svg></span>
+      <b>Payments</b><small>Rs 100 screenshots from customers. Check and confirm.</small>
+      <span class="hmeta" id="h-pay">Loading…</span>
+    </button>
+    <button type="button" class="hcard" data-go="vouchers">
+      <span class="hic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a2 2 0 0 0 0 4v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4a2 2 0 0 0 0-4V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M10 9l4 6M10 15h.01M14 9h.01"/></svg></span>
+      <b>Vouchers</b><small>Discount code and picture for a customer, sent on WhatsApp.</small>
+      <span class="hmeta">Make a voucher</span>
+    </button>
+    <button type="button" class="hcard" data-go="visitors">
+      <span class="hic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+      <b>Visitors</b><small>Daily visitors, carts, checkouts, orders and cities, with recordings.</small>
+      <span class="hmeta soon">Coming soon</span>
+    </button>
+    <button type="button" class="hcard" data-go="tools">
+      <span class="hic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span>
+      <b>Tools</b><small>Testing: WhatsApp message, tracking links, PostEx check, app status.</small>
+      <span class="hmeta" id="h-tools">For testing</span>
+    </button>
+  </div>
+</section>
+
+<section class="panel" data-panel="payments" hidden>
+  <div class="card">
+    <div class="phead">
+      <div><h2>Payments</h2><p class="note" style="margin:-6px 0 0">Screenshots customers uploaded on their tracking page.</p></div>
+      <div class="chips" id="pfilter">
+        <button type="button" class="chip on" data-v="waiting">Waiting</button>
+        <button type="button" class="chip" data-v="today">Today</button>
+        <button type="button" class="chip" data-v="yesterday">Yesterday</button>
+        <button type="button" class="chip" data-v="all">All</button>
       </div>
     </div>
+    <div class="pstats" id="pstats"></div>
+    <div class="pbar">
+      <label class="pall"><input type="checkbox" id="pselall"> Select all waiting</label>
+      <span class="note" id="psel">0 selected</span>
+      <div class="pacts">
+        <button type="button" class="go small" id="pa100">Rs 100 received</button>
+        <button type="button" class="btn small" id="pafull">Full amount paid</button>
+        <button type="button" class="btn small bad" id="pafake">Reject (fake)</button>
+      </div>
+    </div>
+    <p class="hint" id="pmsg" hidden></p>
+    <div id="plist" class="empty">Loading…</div>
+    <p class="note" style="margin-top:12px">“Rs 100 received” records a Rs 100 payment on the order in Shopify, so the courier collects Rs 100 less. “Full amount paid” marks the order paid (courier collects Rs 0). Both move the customer's tracking page to Confirmed.</p>
   </div>
+  <div class="pmodal" id="pmodal" hidden><div class="pmbox"><button type="button" class="pmx" id="pmx" aria-label="Close">×</button><img id="pmimg" alt="Payment screenshot"></div></div>
 </section>
 
 <section class="panel" data-panel="vouchers" hidden>
@@ -264,7 +340,19 @@ export function voucherPage(session) {
 </div>
 </section>
 
-<section class="panel" data-panel="whatsapp" hidden>
+<section class="panel" data-panel="visitors" hidden>
+  <div class="card soonbox">
+    <h2>Visitors</h2>
+    <p class="note">Every day as one row: visitors, added to cart, checkouts, orders, top cities, Clarity summary (scroll, rage clicks, pages people left from) and an Open recordings button. Sort and filter by any column, download as Excel.</p>
+    <p class="note"><b>Waiting for:</b> Clarity Project ID and token, and the read_reports permission.</p>
+  </div>
+</section>
+
+<section class="panel" data-panel="tools" hidden>
+  <div class="toolhead"><h2>Tools</h2><p class="note">For testing and checking. Day-to-day work is on Home.</p></div>
+  <div class="card" style="margin-bottom:16px"><h2>App status</h2><p class="note" style="margin:-6px 0 12px">What runs by itself when orders come in.</p><div class="stat" id="stat">Checking…</div></div>
+</section>
+<section class="panel" data-panel="tools" hidden>
   <div class="grid2">
     <div class="card"><h2>Send a test message</h2>
       <p class="note" style="margin:-6px 0 4px">Sends the real order message (photo, details, Track your order button) for any order, to the number you write. The customer gets nothing.</p>
@@ -319,7 +407,7 @@ export function voucherPage(session) {
   </div>
 </section>
 
-<section class="panel" data-panel="tracking" hidden>
+<section class="panel" data-panel="tools" hidden>
   <div class="grid2">
     <div class="card"><h2>Customer tracking link</h2>
       <p class="note" style="margin:-6px 0 4px">The private page of one order: status, address, courier and history.</p>
@@ -437,6 +525,102 @@ export function voucherPage(session) {
       api('/api/status').then(showStatus).catch(function () {});
     }).catch(function (e2) { out.textContent = e2.message; });
   });
+  // ---- Payments
+  var PF = 'waiting', PROWS = [], PSEL = {};
+  function pkDay(offset) { var d = new Date(Date.now() + 5 * 3600000 - (offset || 0) * 86400000); return d.toISOString().slice(0, 10); }
+  function rs(n) { return n == null ? '–' : 'Rs ' + Number(n).toLocaleString('en-US'); }
+  var PLABEL = { waiting: 'Waiting for you', p100: 'Confirmed · Rs 100 received', full: 'Confirmed · Paid in full', fake: 'Rejected · fake' };
+  function loadPay() {
+    var q = PF === 'waiting' ? '?status=waiting' : PF === 'today' ? '?day=' + pkDay(0) : PF === 'yesterday' ? '?day=' + pkDay(1) : '';
+    var list = document.getElementById('plist');
+    list.className = 'empty'; list.textContent = 'Loading…';
+    api('/api/payments' + q).then(function (j) {
+      PROWS = j.rows || []; PSEL = {};
+      var b = document.getElementById('paybadge'); b.hidden = !j.waiting; b.textContent = j.waiting || '';
+      var hp = document.getElementById('h-pay'); hp.textContent = j.waiting ? j.waiting + ' waiting for you' : 'All checked'; hp.className = 'hmeta' + (j.waiting ? ' warn' : '');
+      var conf = PROWS.filter(function (r) { return r.status === 'p100' || r.status === 'full'; });
+      var adv = PROWS.reduce(function (s, r) { return s + (r.status === 'p100' ? 100 : r.status === 'full' ? (r.total || 0) : 0); }, 0);
+      document.getElementById('pstats').innerHTML =
+        '<div><span>Showing</span><b>' + PROWS.length + '</b></div>' +
+        '<div><span>Waiting</span><b style="color:#A86A00">' + PROWS.filter(function (r) { return r.status === 'waiting'; }).length + '</b></div>' +
+        '<div><span>Confirmed</span><b style="color:#1B7A3A">' + conf.length + '</b></div>' +
+        '<div><span>Advance received</span><b>' + rs(adv) + '</b></div>';
+      renderPay();
+    }).catch(function (e) { list.textContent = e.message; });
+  }
+  function renderPay() {
+    var list = document.getElementById('plist');
+    if (!PROWS.length) { list.className = 'empty'; list.textContent = PF === 'waiting' ? 'Nothing waiting. All screenshots are checked.' : 'No screenshots here yet.'; updSel(); return; }
+    list.className = '';
+    list.innerHTML = PROWS.map(function (r) {
+      var can = r.status === 'waiting';
+      return '<div class="prow">' +
+        '<input type="checkbox" data-id="' + r.id + '"' + (can ? '' : ' disabled') + (PSEL[r.id] ? ' checked' : '') + ' aria-label="Select ' + esc(r.order) + '">' +
+        '<button type="button" class="pthumb" data-img="' + r.id + '" aria-label="Open screenshot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F7A4A" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></button>' +
+        '<div class="pmain"><b>' + esc(r.order) + '</b> · ' + esc(r.name || '') + (r.city ? ', ' + esc(r.city) : '') +
+          '<small>' + esc(pkTime(r.at)) + ' · Customer says: <b>' + (r.kind === 'full' ? 'Full amount' : 'Rs 100') + '</b>' + (r.note ? ' · ' + esc(r.note) : '') + (r.uploads > 1 ? ' · uploaded ' + r.uploads + ' times' : '') + '</small>' +
+          (r.sameAs && r.sameAs.length ? '<span class="pwarn">Same screenshot as ' + esc(r.sameAs.join(', ')) + '</span><br>' : '') +
+          '<span class="pbadge pb-' + r.status + '">' + PLABEL[r.status] + '</span></div>' +
+        '<div class="pmoney">Total ' + rs(r.total) + '<b>' + rs(r.due) + '</b>on delivery</div>' +
+      '</div>';
+    }).join('');
+    updSel();
+  }
+  function updSel() {
+    var n = Object.keys(PSEL).length;
+    document.getElementById('psel').textContent = n + ' selected';
+    ['pa100', 'pafull', 'pafake'].forEach(function (id) { document.getElementById(id).disabled = !n; });
+    var w = PROWS.filter(function (r) { return r.status === 'waiting'; });
+    document.getElementById('pselall').checked = w.length > 0 && w.every(function (r) { return PSEL[r.id]; });
+  }
+  document.getElementById('plist').addEventListener('change', function (e) {
+    var id = e.target.dataset && e.target.dataset.id; if (!id) return;
+    if (e.target.checked) PSEL[id] = true; else delete PSEL[id];
+    updSel();
+  });
+  document.getElementById('pselall').addEventListener('change', function (e) {
+    PSEL = {};
+    if (e.target.checked) PROWS.forEach(function (r) { if (r.status === 'waiting') PSEL[r.id] = true; });
+    renderPay();
+  });
+  document.getElementById('plist').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-img]'); if (!b) return;
+    var m = document.getElementById('pmodal'), img = document.getElementById('pmimg');
+    img.removeAttribute('src'); m.hidden = false;
+    api('/api/payments/image?id=' + b.dataset.img).then(function (j) { img.src = j.image; }).catch(function (e2) { m.hidden = true; var msg = document.getElementById('pmsg'); msg.hidden = false; msg.className = 'hint bad'; msg.textContent = e2.message; });
+  });
+  document.getElementById('pmx').addEventListener('click', function () { document.getElementById('pmodal').hidden = true; });
+  document.getElementById('pmodal').addEventListener('click', function (e) { if (e.target.id === 'pmodal') e.target.hidden = true; });
+  function applyPay(action, label) {
+    var ids = Object.keys(PSEL).map(Number); if (!ids.length) return;
+    var msg = document.getElementById('pmsg');
+    // pop-up confirms can be blocked inside Shopify admin, so risky actions ask for a second tap
+    var btn = document.getElementById(action === 'full' ? 'pafull' : action === 'fake' ? 'pafake' : 'pa100');
+    if ((action === 'full' || action === 'fake') && btn.dataset.armed !== '1') {
+      btn.dataset.armed = '1'; btn.dataset.text = btn.textContent;
+      btn.textContent = action === 'full' ? 'Tap again: paid in full (' + ids.length + ')' : 'Tap again: reject (' + ids.length + ')';
+      setTimeout(function () { btn.dataset.armed = ''; btn.textContent = btn.dataset.text; }, 4000);
+      return;
+    }
+    if (btn.dataset.armed === '1') { btn.dataset.armed = ''; btn.textContent = btn.dataset.text; }
+    msg.hidden = false; msg.className = 'hint'; msg.textContent = label + '…';
+    api('/api/payments/apply', { method: 'POST', body: JSON.stringify({ ids: ids, action: action }) }).then(function (j) {
+      var bad = (j.results || []).filter(function (r) { return !r.ok; });
+      msg.className = 'hint' + (bad.length ? ' bad' : '');
+      msg.textContent = bad.length ? (ids.length - bad.length) + ' done, ' + bad.length + ' not done: ' + bad.map(function (r) { return r.error; }).join('; ') : 'Done for ' + ids.length + ' order(s).';
+      loadPay();
+    }).catch(function (e2) { msg.className = 'hint bad'; msg.textContent = e2.message; });
+  }
+  document.getElementById('pa100').addEventListener('click', function () { applyPay('p100', 'Recording Rs 100'); });
+  document.getElementById('pafull').addEventListener('click', function () { applyPay('full', 'Marking paid'); });
+  document.getElementById('pafake').addEventListener('click', function () { applyPay('fake', 'Rejecting'); });
+  document.getElementById('pfilter').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip'); if (!b) return;
+    PF = b.dataset.v;
+    this.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); });
+    loadPay();
+  });
+  loadPay();
   function show(t) {
     if (!document.querySelector('[data-panel="' + t + '"]')) t = 'home';
     document.querySelectorAll('.panel').forEach(function (p) { p.hidden = p.dataset.panel !== t; });
