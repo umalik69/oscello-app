@@ -155,13 +155,13 @@ export function voucherPage(session) {
   .yes{color:#1B7A3A}.no{color:#B3261E}.wait{color:#A86A00}
   .pxrow{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px}
   pre{white-space:pre-wrap;font-size:13px;background:#F6F1FC;border-radius:12px;padding:10px;margin:10px 0 0}
-  .top{position:sticky;top:0;z-index:5;background:rgba(246,241,252,.92);backdrop-filter:blur(8px);border-bottom:1px solid #e7dcf5;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+  .top{position:sticky;top:0;z-index:5;background:rgba(246,241,252,.92);backdrop-filter:blur(8px);border-bottom:1px solid #e7dcf5;padding:14px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
   .brand{display:flex;align-items:center;gap:10px}.brand b{display:block;font-size:17px;font-weight:600}.brand small{display:block;font-size:12px;color:#8a7aa3}
   .logo{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:600;background:linear-gradient(120deg,#4B2580,#9A5CE0)}
   .tabs{display:flex;gap:4px;background:#fff;border-radius:30px;padding:4px;box-shadow:0 6px 20px -16px rgba(58,28,99,.6);overflow-x:auto;max-width:100%}
   .tab{border:0;background:none;font:inherit;font-size:14px;color:#6b5a84;padding:8px 14px;border-radius:24px;cursor:pointer;white-space:nowrap}
   .tab.on{background:linear-gradient(120deg,#4B2580,#9A5CE0);color:#fff}
-  .panel{max-width:1100px;margin:0 auto;padding:16px}
+  .panel{max-width:1100px;margin:0 auto;padding:24px 20px 16px}
   .panel .wrap{padding:0}
   .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
   @media(min-width:900px){.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
@@ -207,6 +207,7 @@ export function voucherPage(session) {
   .hic{width:42px;height:42px;border-radius:12px;background:#F1E6FD;display:grid;place-items:center;color:#4B2580}
   .hic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .hmeta{margin-top:auto;font-size:13px;font-weight:600;color:#4B2580}.hmeta.warn{color:#A86A00}.hmeta.soon{color:#8A7AA3}
+  .tbadge[hidden]{display:none !important}
   .tbadge{display:inline-block;min-width:18px;padding:0 5px;margin-left:5px;border-radius:9px;background:#E8A33D;color:#fff;font-size:11px;line-height:18px}
   .toolhead h2{margin:0}.toolhead{margin-bottom:12px}
   .phead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start}
