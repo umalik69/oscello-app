@@ -13,6 +13,7 @@ import { changeAddress, cors } from './address.js';
 import { trackingHistory } from './history.js';
 import { customerPayment, ownerPayments } from './payments.js';
 import { ownerVisitors, saveClarityDay } from './visitors.js';
+import { ownerAbandoned } from './abandoned.js';
 import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings, sendImage } from './whatsapp.js';
 import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
@@ -132,6 +133,7 @@ async function adminApi(request, env, url) {
     }
     if (url.pathname.startsWith('/api/payments')) return await ownerPayments(request, env, gql, url, json);
     if (url.pathname.startsWith('/api/visitors')) return await ownerVisitors(request, env, gql, url, json);
+    if (url.pathname === '/api/abandoned') return await ownerAbandoned(env, gql, url, json);
     if (url.pathname === '/api/wa-settings') {
       if (request.method === 'POST') return json({ settings: await saveWaSettings(env, await request.json()) });
       return json({ settings: await getWaSettings(env) });

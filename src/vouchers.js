@@ -191,9 +191,9 @@ export function voucherPage(session) {
   @media(max-width:640px){
     .top{padding:10px 12px}
     .brand{display:none}
-    .tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;overflow:visible}
-    .tab{padding:9px 2px;font-size:12px;text-align:center;position:relative}
-    .tbadge{position:absolute;top:-4px;right:-2px;margin:0;min-width:16px;line-height:16px;font-size:10px}
+    .tabs{display:flex;width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .tab{padding:9px 12px;font-size:13px;text-align:center;position:relative;flex:none}
+    .tbadge{position:static;margin-left:4px;min-width:16px;line-height:16px;font-size:10px}
     .tab .l{display:none}.tab .s{display:inline}
     .panel{padding:12px}
     .card{padding:16px}
@@ -232,7 +232,7 @@ export function voucherPage(session) {
   .pmbox{position:relative;max-width:min(520px,100%);max-height:90vh}.pmbox img{max-width:100%;max-height:86vh;border-radius:12px;display:block;background:#fff}
   .pmx{position:absolute;top:-14px;right:-14px;width:36px;height:36px;border-radius:50%;border:0;background:#fff;font-size:22px;cursor:pointer}
   .soonbox{max-width:720px}
-  @media(max-width:640px){.prow{grid-template-columns:24px 56px minmax(0,1fr)}.pmoney{grid-column:3;text-align:left}.hcards{grid-template-columns:1fr 1fr}.hcard{min-height:0;padding:14px}.hcard small{display:none}}
+  @media(max-width:640px){.prow{grid-template-columns:24px 64px minmax(0,1fr);background:#FBF8FE;border:1px solid #EFE7F8;border-radius:16px;padding:12px;margin-bottom:10px;align-items:start}.pmoney{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:8px;text-align:left;border-top:1px solid #EFE7F8;padding-top:8px}.pmoney b{display:inline}.hcards{grid-template-columns:1fr 1fr}.hcard{min-height:0;padding:14px}.hcard small{display:none}}
   .vtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:8px}
   .vwrap{overflow-x:auto;border:1px solid #F1EAF9;border-radius:14px}
   .vt{width:100%;border-collapse:collapse;font-size:14px;min-width:820px}
@@ -247,6 +247,17 @@ export function voucherPage(session) {
   .vday h3{margin:0 0 10px;font-size:16px;font-weight:600}
   .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
   .vgrid ul{list-style:none;margin:0;padding:0}.vgrid li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #EFE7F8;font-size:14px}
+  .adate{position:relative;display:inline-flex;align-items:center;gap:6px}
+  .adate input{border:0;padding:0;font:inherit;font-size:13px;background:none;color:#4B2580;width:auto}
+  .acard{border:1px solid #EFE7F8;border-radius:16px;padding:14px;margin-bottom:10px;background:#fff}
+  .acard .atop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .acard b{font-weight:600}.acard small{display:block;color:#6B5A84;font-size:13px;line-height:1.45}
+  .acard .aitems{margin:8px 0;font-size:14px;line-height:1.45}
+  .acard .atotal{font-size:16px;font-weight:600;white-space:nowrap}
+  .aacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .aacts a,.aacts button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 14px;border-radius:30px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer;border:1px solid #DCCBF2;background:#fff;color:#4B2580}
+  .aacts .wa{background:#1FA855;border-color:#1FA855;color:#fff}
+  .aacts .off{opacity:.5;pointer-events:none}
   .dot{width:9px;height:9px;border-radius:50%;margin-top:6px}.dot.ok{background:#1B7A3A}.dot.bad{background:#B3261E}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
@@ -255,6 +266,7 @@ export function voucherPage(session) {
   <nav class="tabs" role="tablist">
     <button type="button" class="tab" data-tab="home">Home</button>
     <button type="button" class="tab" data-tab="payments">Payments<span class="tbadge" id="paybadge" hidden></span></button>
+    <button type="button" class="tab" data-tab="abandoned">Checkouts</button>
     <button type="button" class="tab" data-tab="vouchers">Vouchers</button>
     <button type="button" class="tab" data-tab="visitors">Visitors</button>
     <button type="button" class="tab" data-tab="tools">Tools</button>
@@ -268,6 +280,11 @@ export function voucherPage(session) {
       <span class="hic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/></svg></span>
       <b>Payments</b><small>Rs 100 screenshots from customers. Check and confirm.</small>
       <span class="hmeta" id="h-pay">Loading…</span>
+    </button>
+    <button type="button" class="hcard" data-go="abandoned">
+      <span class="hic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></svg></span>
+      <b>Left at checkout</b><small>People who started checkout but did not order. Message them on WhatsApp.</small>
+      <span class="hmeta" id="h-ab">Today</span>
     </button>
     <button type="button" class="hcard" data-go="vouchers">
       <span class="hic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8a2 2 0 0 0 0 4v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4a2 2 0 0 0 0-4V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z"/><path d="M10 9l4 6M10 15h.01M14 9h.01"/></svg></span>
@@ -353,6 +370,22 @@ export function voucherPage(session) {
     <div class="card"><h2>Recent vouchers</h2><div id="list" class="empty">Loading…</div></div>
   </div>
 </div>
+</section>
+
+<section class="panel" data-panel="abandoned" hidden>
+  <div class="card">
+    <div class="phead">
+      <div><h2>Left at checkout</h2><p class="note" style="margin:-6px 0 0">Started checkout, did not order. Check the details, then remind them on WhatsApp.</p></div>
+      <div class="chips" id="adays">
+        <button type="button" class="chip on" data-v="0">Today</button>
+        <button type="button" class="chip" data-v="1">Yesterday</button>
+        <label class="chip adate">Pick a day <input type="date" id="adate"></label>
+      </div>
+    </div>
+    <div class="pstats" id="astats"></div>
+    <div id="alist" class="empty">Loading…</div>
+    <p class="note" style="margin-top:12px">The WhatsApp message includes a link that brings back their exact checkout, so they can finish in one tap. Recordings opens Clarity: filter by Visited URL “checkouts” and the time shown here.</p>
+  </div>
 </section>
 
 <section class="panel" data-panel="visitors" hidden>
@@ -728,6 +761,53 @@ export function voucherPage(session) {
     api('/api/visitors/clarity-now', { method: 'POST' }).then(function () { m.textContent = 'Saved today’s Clarity numbers.'; loadVis(); })
       .catch(function (e2) { m.className = 'hint bad'; m.textContent = e2.message; }).then(function () { b.disabled = false; });
   });
+  // ---- Left at checkout
+  var AB_LOADED = false;
+  function abMsg(r) {
+    var first = (r.name || '').split(' ')[0];
+    return 'Assalam o Alaikum' + (first ? ' ' + first : '') + ', Oscello se baat kar rahe hain. Aap ne ' + r.items.join(', ') +
+      ' ka order shuru kiya tha lekin complete nahi hua. Koi masla tha? Is link se ek tap mein order complete kar sakte hain: ' + r.recover +
+      ' Koi sawal ho to isi chat mein poochh lein.';
+  }
+  function loadAb(day) {
+    var list = document.getElementById('alist'); list.className = 'empty'; list.textContent = 'Loading…';
+    api('/api/abandoned?day=' + day).then(function (j) {
+      AB_LOADED = true;
+      var rows = j.rows || [], withNo = rows.filter(function (r) { return r.wa; }).length;
+      var total = rows.reduce(function (s, r) { return s + r.total; }, 0);
+      if (day === pkDay(0)) { var h = document.getElementById('h-ab'); h.textContent = rows.length ? rows.length + ' left today' : 'None today'; h.className = 'hmeta' + (rows.length ? ' warn' : ''); }
+      document.getElementById('astats').innerHTML = '<div><span>Left at checkout</span><b>' + rows.length + '</b></div><div><span>With a phone number</span><b>' + withNo + '</b></div><div><span>Value left</span><b>' + rs(total) + '</b></div>';
+      if (!rows.length) { list.textContent = 'Nobody left at checkout on this day.'; return; }
+      var rec = j.project ? 'https://clarity.microsoft.com/projects/view/' + j.project + '/impressions' : '';
+      list.className = '';
+      list.innerHTML = rows.map(function (r, i) {
+        return '<div class="acard"><div class="atop"><div><b>' + esc(r.name || 'No name given') + '</b><small>' + esc(pkTime(r.at)) + (r.phone ? ' · ' + esc(phoneFmt(r.wa || r.phone)) : ' · no phone number') + '</small>' +
+          (r.address || r.city ? '<small>' + esc([r.address, r.city].filter(Boolean).join(', ')) + '</small>' : '<small>No address given</small>') + '</div><span class="atotal">' + rs(r.total) + '</span></div>' +
+          '<div class="aitems">' + r.items.map(esc).join('<br>') + '</div>' +
+          '<div class="aacts">' +
+            (r.wa ? '<a class="wa" target="_blank" rel="noopener" href="https://wa.me/' + r.wa + '?text=' + encodeURIComponent(abMsg(r)) + '">WhatsApp</a>' : '<span class="aacts"><button type="button" class="off">No WhatsApp number</button></span>') +
+            '<button type="button" data-copy="' + i + '">Copy checkout link</button>' +
+            (rec ? '<a target="_blank" rel="noopener" href="' + rec + '">Recordings</a>' : '') +
+          '</div></div>';
+      }).join('');
+      list.querySelectorAll('[data-copy]').forEach(function (b) {
+        b.addEventListener('click', function () { navigator.clipboard.writeText(rows[Number(b.dataset.copy)].recover).then(function () { b.textContent = 'Copied'; }); });
+      });
+    }).catch(function (e) {
+      list.textContent = /access|scope|denied/i.test(e.message) ? 'The app needs permission to read abandoned checkouts (read_orders). Please reauth.' : e.message;
+    });
+  }
+  document.getElementById('adays').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip[data-v]'); if (!b) return;
+    this.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c === b); });
+    loadAb(pkDay(Number(b.dataset.v)));
+  });
+  document.getElementById('adate').addEventListener('change', function (e) {
+    if (!e.target.value) return;
+    document.querySelectorAll('#adays .chip').forEach(function (c) { c.classList.toggle('on', c.classList.contains('adate')); });
+    loadAb(e.target.value);
+  });
+  loadAb(pkDay(0));
   function show(t) {
     if (!document.querySelector('[data-panel="' + t + '"]')) t = 'home';
     document.querySelectorAll('.panel').forEach(function (p) { p.hidden = p.dataset.panel !== t; });
