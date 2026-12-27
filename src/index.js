@@ -12,6 +12,7 @@ import {
 import { changeAddress, cors } from './address.js';
 import { trackingHistory } from './history.js';
 import { customerPayment, ownerPayments } from './payments.js';
+import { ownerVisitors, saveClarityDay } from './visitors.js';
 import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings, sendImage } from './whatsapp.js';
 import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
@@ -55,6 +56,10 @@ export default {
 
   async scheduled(event, env, ctx) {
     ctx.waitUntil(refreshCouriers(env));
+    // 18:00 UTC = 11 PM in Pakistan: save the day's Clarity summary (2 of Clarity's 10 calls a day)
+    if (new Date(event.scheduledTime || Date.now()).getUTCHours() === 18) {
+      ctx.waitUntil(saveClarityDay(env).catch((e) => console.error('Clarity', e.message)));
+    }
   },
 };
 
@@ -126,6 +131,7 @@ async function adminApi(request, env, url) {
       return json(await sendOrderMessage(env, url.searchParams.get('to'), p));
     }
     if (url.pathname.startsWith('/api/payments')) return await ownerPayments(request, env, gql, url, json);
+    if (url.pathname.startsWith('/api/visitors')) return await ownerVisitors(request, env, gql, url, json);
     if (url.pathname === '/api/wa-settings') {
       if (request.method === 'POST') return json({ settings: await saveWaSettings(env, await request.json()) });
       return json({ settings: await getWaSettings(env) });

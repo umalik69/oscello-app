@@ -16,7 +16,8 @@ WA_TEMPLATE_LANG = "en"
 # "on" = every new order gets the WhatsApp message. Keep "off" until the tracking pages are live (theme published).
 WA_AUTO_SEND = "off"
 WA_API_VERSION = "v23.0"
-SCOPES = "read_orders,write_orders,read_customers,read_products,read_fulfillments,read_metaobjects,write_metaobjects,read_discounts,write_discounts"
+CLARITY_PROJECT = "zzl920af03"
+SCOPES = "read_orders,write_orders,read_customers,read_products,read_reports,read_fulfillments,read_metaobjects,write_metaobjects,read_discounts,write_discounts"
 TRACK_BASE = "https://oscello.com/pages/track/"
 # PostEx tracking API (Merchant API guide v4.1.9).
 POSTEX_TRACK_URL = "https://api.postex.pk/services/integration/api/order/v1/track-order/{cn}"
