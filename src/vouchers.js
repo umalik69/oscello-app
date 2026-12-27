@@ -702,7 +702,14 @@ export function voucherPage(session) {
       scroll: c.scroll == null ? null : Math.round(c.scroll), rage: c.rage == null ? null : c.rage, quickback: c.quickback == null ? null : c.quickback };
   }
   function dayName(s) { var d = new Date(s + 'T12:00:00Z'); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }); }
-  function recLink() { return VPROJ ? 'https://clarity.microsoft.com/projects/view/' + VPROJ + '/impressions' : ''; }
+  function recLink(day) { return clarityRec(VPROJ, day); }
+  function clarityRec(proj, day) {
+    if (!proj) return '';
+    var u = 'https://clarity.microsoft.com/projects/view/' + proj + '/impressions';
+    if (day === pkDay(0)) return u + '?date=Today';
+    if (day === pkDay(1)) return u + '?date=Yesterday';
+    return u;
+  }
   function loadVis() {
     var body = document.getElementById('vbody');
     body.innerHTML = '<tr><td colspan="10" class="empty">Loading…</td></tr>';
@@ -728,12 +735,11 @@ export function voucherPage(session) {
       return (x < y ? -1 : x > y ? 1 : 0) * (VASC ? 1 : -1);
     });
     document.querySelectorAll('#vtable th[data-k]').forEach(function (th) { th.classList.toggle('on', th.dataset.k === VKEY); th.classList.toggle('asc', th.dataset.k === VKEY && VASC); });
-    var link = recLink();
     document.getElementById('vbody').innerHTML = rows.length ? rows.map(function (r) {
       var cell = function (k, v) { return '<td' + (best[k] && best[k].day === r.day && v ? ' class="best"' : '') + '>' + (v == null ? '–' : v) + '</td>'; };
       return '<tr data-day="' + r.day + '"><td>' + dayName(r.day) + '</td>' + cell('visitors', r.visitors) + cell('carts', r.carts) + cell('checkouts', r.checkouts) + cell('orders', r.orders) +
         '<td>' + r.conv + '%</td><td>' + (r.scroll == null ? '–' : r.scroll + '%') + '</td><td>' + (r.rage == null ? '–' : r.rage) + '</td><td>' + (r.quickback == null ? '–' : r.quickback) + '</td>' +
-        '<td>' + (link ? '<a href="' + link + '" target="_blank" rel="noopener">Open</a>' : '–') + '</td></tr>';
+        '<td>' + (recLink(r.day) ? '<a href="' + recLink(r.day) + '" target="_blank" rel="noopener">Open</a>' : '–') + '</td></tr>';
     }).join('') : '<tr><td colspan="10" class="empty">No visits in these days.</td></tr>';
   }
   document.getElementById('vtable').addEventListener('click', function (e) {
@@ -744,7 +750,7 @@ export function voucherPage(session) {
     document.querySelectorAll('#vbody tr').forEach(function (x) { x.classList.toggle('sel', x === tr); });
     var box = document.getElementById('vday'); box.hidden = false; box.innerHTML = '<p class="note">Loading ' + dayName(tr.dataset.day) + '…</p>';
     api('/api/visitors/day?d=' + tr.dataset.day).then(function (j) {
-      var c = j.clarity, link = recLink();
+      var c = j.clarity, link = recLink(j.day);
       box.innerHTML = '<h3>' + dayName(j.day) + '</h3><div class="vgrid">' +
         '<div><p class="grp">Top cities</p><ul>' + (j.cities.length ? j.cities.map(function (x) { return '<li><span>' + esc(x.city) + '</span><b>' + x.sessions + '</b></li>'; }).join('') : '<li>No data</li>') + '</ul></div>' +
         '<div><p class="grp">Clarity</p>' + (c ? '<ul><li><span>Clarity sessions</span><b>' + (c.sessions == null ? '–' : c.sessions) + '</b></li><li><span>Average scroll</span><b>' + (c.scroll == null ? '–' : Math.round(c.scroll) + '%') + '</b></li><li><span>Rage clicks</span><b>' + (c.rage == null ? '–' : c.rage) + '</b></li><li><span>Dead clicks</span><b>' + (c.dead == null ? '–' : c.dead) + '</b></li><li><span>Left quickly</span><b>' + (c.quickback == null ? '–' : c.quickback) + '</b></li><li><span>Active time (s)</span><b>' + (c.activeTime == null ? '–' : Math.round(c.activeTime)) + '</b></li></ul>' : '<p class="note">Not saved for this day.</p>') + '</div>' +
@@ -785,7 +791,7 @@ export function voucherPage(session) {
       if (day === pkDay(0)) { var h = document.getElementById('h-ab'); h.textContent = rows.length ? rows.length + ' left today' : 'None today'; h.className = 'hmeta' + (rows.length ? ' warn' : ''); }
       document.getElementById('astats').innerHTML = '<div><span>Left at checkout</span><b>' + rows.length + '</b></div><div><span>With a phone number</span><b>' + withNo + '</b></div><div><span>Value left</span><b>' + rs(total) + '</b></div>';
       if (!rows.length) { list.textContent = 'Nobody left at checkout on this day.'; return; }
-      var rec = j.project ? 'https://clarity.microsoft.com/projects/view/' + j.project + '/impressions' : '';
+      var rec = clarityRec(j.project, day);
       list.className = '';
       list.innerHTML = rows.map(function (r, i) {
         return '<div class="acard"><div class="atop"><div><b>' + esc(r.name || 'No name given') + '</b><small>' + esc(pkTime(r.at)) + (r.phone ? ' · ' + esc(phoneFmt(r.wa || r.phone)) : ' · no phone number') + '</small>' +
