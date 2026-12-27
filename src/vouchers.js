@@ -131,8 +131,8 @@ export function voucherPage(session) {
   .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip{border:1px solid #ddd2ee;background:#fff;border-radius:30px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;color:#3A1C63}
-  .chip.on{background:linear-gradient(120deg,#4B2580,#9A5CE0);color:#fff;border-color:transparent}
-  .go{width:100%;margin-top:18px;padding:14px;border:0;border-radius:30px;background:linear-gradient(120deg,#3A1C63,#6E3DB3);color:#fff;font:inherit;font-size:16px;cursor:pointer}
+  .chip.on{background:linear-gradient(120deg,#4B2580 0%,#8E52D6 100%);color:#fff;border-color:transparent}
+  .go{width:100%;margin-top:18px;padding:14px;border:0;border-radius:30px;background:linear-gradient(120deg,#4B2580 0%,#8E52D6 100%);color:#fff;font:inherit;font-size:16px;cursor:pointer}
   .go[disabled]{opacity:.6}
   .note{font-size:12px;color:#8a7aa3;margin-top:8px}
   .err{color:#B3261E;font-size:14px;margin-top:10px}
@@ -157,10 +157,10 @@ export function voucherPage(session) {
   pre{white-space:pre-wrap;font-size:13px;background:#F6F1FC;border-radius:12px;padding:10px;margin:10px 0 0}
   .top{position:sticky;top:0;z-index:5;background:rgba(246,241,252,.92);backdrop-filter:blur(8px);border-bottom:1px solid #e7dcf5;padding:14px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
   .brand{display:flex;align-items:center;gap:10px}.brand b{display:block;font-size:17px;font-weight:600}.brand small{display:block;font-size:12px;color:#8a7aa3}
-  .logo{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:600;background:linear-gradient(120deg,#4B2580,#9A5CE0)}
+  .logo{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:#fff;font-weight:600;background:linear-gradient(120deg,#4B2580 0%,#8E52D6 100%)}
   .tabs{display:flex;gap:4px;background:#fff;border-radius:30px;padding:4px;box-shadow:0 6px 20px -16px rgba(58,28,99,.6);overflow-x:auto;max-width:100%}
   .tab{border:0;background:none;font:inherit;font-size:14px;color:#6b5a84;padding:8px 14px;border-radius:24px;cursor:pointer;white-space:nowrap}
-  .tab.on{background:linear-gradient(120deg,#4B2580,#9A5CE0);color:#fff}
+  .tab.on{background:linear-gradient(120deg,#4B2580 0%,#8E52D6 100%);color:#fff}
   .panel{max-width:1100px;margin:0 auto;padding:24px 20px 16px}
   .panel .wrap{padding:0}
   .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
