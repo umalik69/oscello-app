@@ -708,6 +708,11 @@ export function voucherPage(session) {
     var u = 'https://clarity.microsoft.com/projects/view/' + proj + '/impressions';
     if (day === pkDay(0)) return u + '?date=Today';
     if (day === pkDay(1)) return u + '?date=Yesterday';
+    // older days: open the shortest Clarity range that still contains that day
+    for (var k = 2; k <= 30; k++) if (day === pkDay(k)) {
+      var span = k <= 2 ? 'Last 3 days' : k <= 6 ? 'Last 7 days' : 'Last 30 days';
+      return u + '?date=' + encodeURIComponent(span);
+    }
     return u;
   }
   function loadVis() {
