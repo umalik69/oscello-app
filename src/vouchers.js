@@ -258,6 +258,10 @@ export function voucherPage(session) {
   .aacts a,.aacts button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 14px;border-radius:30px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer;border:1px solid #DCCBF2;background:#fff;color:#4B2580}
   .aacts .wa{background:#1FA855;border-color:#1FA855;color:#fff}
   .aacts .off{opacity:.5;pointer-events:none}
+  @keyframes swl{from{opacity:.4;transform:translateX(24px)}to{opacity:1;transform:none}}
+  @keyframes swr{from{opacity:.4;transform:translateX(-24px)}to{opacity:1;transform:none}}
+  .panel.swl{animation:swl .22s ease-out}.panel.swr{animation:swr .22s ease-out}
+  @media (prefers-reduced-motion: reduce){.panel.swl,.panel.swr{animation:none}}
   .dot{width:9px;height:9px;border-radius:50%;margin-top:6px}.dot.ok{background:#1B7A3A}.dot.bad{background:#B3261E}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
@@ -818,6 +822,41 @@ export function voucherPage(session) {
   }
   document.querySelectorAll('[data-tab],[data-go]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.tab || b.dataset.go); }); });
   show((location.hash || '#home').slice(1));
+  // Swipe left / right on a phone to go to the next / previous tab.
+  // Not when the finger starts on something that scrolls sideways (tables, tabs, chips), a field or the picture viewer.
+  (function () {
+    var x0 = 0, y0 = 0, t0 = 0, skip = false;
+    function sideScroller(el) {
+      for (; el && el !== document.body; el = el.parentElement) {
+        if (/^(INPUT|TEXTAREA|SELECT|CANVAS|VIDEO)$/.test(el.tagName)) return true;
+        var o = getComputedStyle(el).overflowX;
+        if ((o === 'auto' || o === 'scroll') && el.scrollWidth > el.clientWidth + 2) return true;
+      }
+      return false;
+    }
+    document.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { skip = true; return; }
+      var t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; t0 = Date.now();
+      skip = !document.getElementById('pmodal').hidden || sideScroller(e.target);
+    }, { passive: true });
+    document.addEventListener('touchend', function (e) {
+      if (skip) return;
+      var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
+      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - t0 > 700) return;
+      var tabs = [].slice.call(document.querySelectorAll('.tab')).map(function (b) { return b.dataset.tab; });
+      var cur = tabs.indexOf((location.hash || '#home').slice(1));
+      if (cur < 0) cur = 0;
+      var next = dx < 0 ? cur + 1 : cur - 1;
+      if (next < 0 || next >= tabs.length) return;
+      show(tabs[next]);
+      var on = document.querySelector('.tab.on');
+      if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+      var p = document.querySelector('.panel:not([hidden])');
+      if (p && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        p.classList.remove('swl', 'swr'); void p.offsetWidth; p.classList.add(dx < 0 ? 'swl' : 'swr');
+      }
+    }, { passive: true });
+  })();
   document.getElementById('tlbtn').addEventListener('click', function () {
     var out = document.getElementById('tlout'), n = document.getElementById('tln').value.trim();
     if (!n) return; out.hidden = false; out.textContent = 'Looking for order…';
