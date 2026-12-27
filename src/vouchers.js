@@ -258,8 +258,11 @@ export function voucherPage(session) {
   .aacts a,.aacts button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 14px;border-radius:30px;font:inherit;font-size:14px;text-decoration:none;cursor:pointer;border:1px solid #DCCBF2;background:#fff;color:#4B2580}
   .aacts .wa{background:#1FA855;border-color:#1FA855;color:#fff}
   .aacts .off{opacity:.5;pointer-events:none}
-  @keyframes swl{from{opacity:.4;transform:translateX(24px)}to{opacity:1;transform:none}}
-  @keyframes swr{from{opacity:.4;transform:translateX(-24px)}to{opacity:1;transform:none}}
+  html,body{max-width:100%;overflow-x:hidden}
+  .panel{overflow-x:clip}
+  pre{white-space:pre-wrap;word-break:break-word;max-width:100%}
+  @keyframes swl{from{opacity:0}to{opacity:1}}
+  @keyframes swr{from{opacity:0}to{opacity:1}}
   .panel.swl{animation:swl .22s ease-out}.panel.swr{animation:swr .22s ease-out}
   @media (prefers-reduced-motion: reduce){.panel.swl,.panel.swr{animation:none}}
   .dot{width:9px;height:9px;border-radius:50%;margin-top:6px}.dot.ok{background:#1B7A3A}.dot.bad{background:#B3261E}
@@ -842,7 +845,9 @@ export function voucherPage(session) {
     document.addEventListener('touchend', function (e) {
       if (skip) return;
       var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0;
-      if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6 || Date.now() - t0 > 700) return;
+      // a deliberate swipe only: at least a third of the screen wide, mostly sideways, not too slow
+      var need = Math.max(120, window.innerWidth * 0.33);
+      if (Math.abs(dx) < need || Math.abs(dy) > Math.abs(dx) * 0.4 || Date.now() - t0 > 650) return;
       var tabs = [].slice.call(document.querySelectorAll('.tab')).map(function (b) { return b.dataset.tab; });
       var cur = tabs.indexOf((location.hash || '#home').slice(1));
       if (cur < 0) cur = 0;
@@ -852,6 +857,7 @@ export function voucherPage(session) {
       var on = document.querySelector('.tab.on');
       if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'center', block: 'nearest' });
       var p = document.querySelector('.panel:not([hidden])');
+      window.scrollTo(0, window.scrollY);
       if (p && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         p.classList.remove('swl', 'swr'); void p.offsetWidth; p.classList.add(dx < 0 ? 'swl' : 'swr');
       }
