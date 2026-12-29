@@ -33,6 +33,7 @@ export default {
           return new Response(JSON.stringify({ error: 'We could not save it right now. Please try again, or send the screenshot on WhatsApp.' }), { status: 500, headers: { 'content-type': 'application/json', ...cors(request) } });
         }
       }
+      if (url.pathname === '/track/go') return await goToTracker(url, env);
       if (url.pathname === '/track/history') {
         try { return await trackingHistory(request, env, gql); } catch (err) {
           console.error(err);
@@ -416,6 +417,30 @@ async function orderForHandle(env, orderId) {
   const phone = o.phone || (o.shippingAddress && o.shippingAddress.phone) || (o.billingAddress && o.billingAddress.phone) ||
     (o.customer && o.customer.defaultPhoneNumber && o.customer.defaultPhoneNumber.phoneNumber) || '';
   return { name: o.name, handle: await trackHandle(o.name, phone) };
+}
+
+// From the thank-you page block: /track/go?o=<order id>&t=<checkout token>.
+// The checkout token is only known to the buyer, so it proves the order is theirs.
+// The order can take a few seconds to exist after checkout, so we wait and retry.
+async function goToTracker(url, env) {
+  const findPage = 'https://oscello.com/pages/track-order';
+  const o = (url.searchParams.get('o') || '').replace(/\D/g, '');
+  const t = (url.searchParams.get('t') || '').replace(/[^A-Za-z0-9_-]/g, '');
+  const n = Math.min(parseInt(url.searchParams.get('n') || '0', 10) || 0, 20);
+  if (!o || !t) return Response.redirect(findPage, 302);
+  const d = await gql(env, `query($id: ID!) { order(id: $id) { checkoutToken } }`, { id: `gid://shopify/Order/${o}` });
+  if (!d.order) {
+    if (n >= 15) return Response.redirect(findPage, 302);
+    const next = `/track/go?o=${o}&t=${encodeURIComponent(t)}&n=${n + 1}`;
+    return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="refresh" content="2;url=${next}"><title>Oscello</title>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;background:#F5EBFE;color:#24123D;text-align:center;padding:24px">
+<div><p style="font-size:18px;margin:0 0 8px">Getting your tracking page ready…</p><p style="opacity:.7;margin:0">This takes a few seconds.</p></div></body>`,
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  if (d.order.checkoutToken !== t) return Response.redirect(findPage, 302);
+  const { handle } = await orderForHandle(env, o);
+  return Response.redirect(`https://oscello.com/pages/track/${handle}`, 302);
 }
 
 async function onFulfillment(env, f) {
