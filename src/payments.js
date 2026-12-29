@@ -144,13 +144,23 @@ export async function ownerPayments(request, env, gql, url, json) {
   if (url.pathname === '/api/payments/apply' && request.method === 'POST') {
     const b = await request.json();
     const action = b.action;
-    if (!['p100', 'full', 'fake', 'waiting'].includes(action)) return json({ error: 'Unknown action' }, 400);
+    if (!['p100', 'full', 'fake', 'waiting', 'delete'].includes(action)) return json({ error: 'Unknown action' }, 400);
     const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(Boolean).slice(0, 50);
     const results = [];
     for (const id of ids) {
       const row = await env.DB.prepare('SELECT * FROM payments WHERE id = ?').bind(id).first();
       if (!row) { results.push({ id, ok: false, error: 'Not found' }); continue; }
       try {
+        if (action === 'delete') {
+          // Removes only our record of the screenshot. Payments already recorded in Shopify stay as they are.
+          await env.DB.prepare('DELETE FROM payments WHERE id = ?').bind(id).run();
+          try {
+            const g = await orderId(env, gql, row.order_name);
+            if (g) await gql(env, `mutation($id: ID!, $t: [String!]!) { tagsRemove(id: $id, tags: $t) { userErrors { message } } }`, { id: g, t: ['payment-uploaded'] });
+          } catch {}
+          results.push({ id, ok: true });
+          continue;
+        }
         const gid = await orderId(env, gql, row.order_name);
         if (!gid) throw new Error('Order not found in Shopify');
         if (action === 'p100' || action === 'full') {
@@ -168,6 +178,7 @@ export async function ownerPayments(request, env, gql, url, json) {
           await gql(env, `mutation($id: ID!, $t: [String!]!) { tagsAdd(id: $id, tags: $t) { userErrors { message } } }`,
             { id: gid, t: [action === 'p100' ? 'advance-100' : 'paid-in-full'] });
         } else if (action === 'fake') {
+          if (row.status !== 'waiting') throw new Error('Only waiting screenshots can be rejected');
           await gql(env, `mutation($id: ID!, $t: [String!]!) { tagsAdd(id: $id, tags: $t) { userErrors { message } } }`, { id: gid, t: ['payment-rejected'] });
         }
         await env.DB.prepare(`UPDATE payments SET status = ?, updated_at = datetime('now') WHERE id = ?`).bind(action, id).run();

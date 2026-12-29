@@ -330,6 +330,7 @@ export function voucherPage(session) {
         <button type="button" class="go small" id="pa100">Rs 100 received</button>
         <button type="button" class="btn small" id="pafull">Full amount paid</button>
         <button type="button" class="btn small bad" id="pafake">Reject (fake)</button>
+        <button type="button" class="btn small bad" id="padel">Delete</button>
       </div>
     </div>
     <p class="hint" id="pmsg" hidden></p>
@@ -625,9 +626,8 @@ export function voucherPage(session) {
     if (!PROWS.length) { list.className = 'empty'; list.textContent = PF === 'waiting' ? 'Nothing waiting. All screenshots are checked.' : 'No screenshots here yet.'; updSel(); return; }
     list.className = '';
     list.innerHTML = PROWS.map(function (r) {
-      var can = r.status === 'waiting';
       return '<div class="prow">' +
-        '<input type="checkbox" data-id="' + r.id + '"' + (can ? '' : ' disabled') + (PSEL[r.id] ? ' checked' : '') + ' aria-label="Select ' + esc(r.order) + '">' +
+        '<input type="checkbox" data-id="' + r.id + '"' + (PSEL[r.id] ? ' checked' : '') + ' aria-label="Select ' + esc(r.order) + '">' +
         '<button type="button" class="pthumb" data-img="' + r.id + '" aria-label="Open screenshot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2F7A4A" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></button>' +
         '<div class="pmain"><b>' + esc(r.order) + '</b> · ' + esc(r.name || '') + (r.city ? ', ' + esc(r.city) : '') +
           '<small>' + esc(pkTime(r.at)) + ' · Customer says: <b>' + (r.kind === 'full' ? 'Full amount' : 'Rs 100') + '</b>' + (r.note ? ' · ' + esc(r.note) : '') + (r.uploads > 1 ? ' · uploaded ' + r.uploads + ' times' : '') + '</small>' +
@@ -667,10 +667,10 @@ export function voucherPage(session) {
     var ids = Object.keys(PSEL).map(Number); if (!ids.length) return;
     var msg = document.getElementById('pmsg');
     // pop-up confirms can be blocked inside Shopify admin, so risky actions ask for a second tap
-    var btn = document.getElementById(action === 'full' ? 'pafull' : action === 'fake' ? 'pafake' : 'pa100');
-    if ((action === 'full' || action === 'fake') && btn.dataset.armed !== '1') {
+    var btn = document.getElementById(action === 'full' ? 'pafull' : action === 'fake' ? 'pafake' : action === 'delete' ? 'padel' : 'pa100');
+    if ((action === 'full' || action === 'fake' || action === 'delete') && btn.dataset.armed !== '1') {
       btn.dataset.armed = '1'; btn.dataset.text = btn.textContent;
-      btn.textContent = action === 'full' ? 'Tap again: paid in full (' + ids.length + ')' : 'Tap again: reject (' + ids.length + ')';
+      btn.textContent = action === 'full' ? 'Tap again: paid in full (' + ids.length + ')' : action === 'delete' ? 'Tap again: delete (' + ids.length + ')' : 'Tap again: reject (' + ids.length + ')';
       setTimeout(function () { btn.dataset.armed = ''; btn.textContent = btn.dataset.text; }, 4000);
       return;
     }
@@ -679,13 +679,14 @@ export function voucherPage(session) {
     api('/api/payments/apply', { method: 'POST', body: JSON.stringify({ ids: ids, action: action }) }).then(function (j) {
       var bad = (j.results || []).filter(function (r) { return !r.ok; });
       msg.className = 'hint' + (bad.length ? ' bad' : '');
-      msg.textContent = bad.length ? (ids.length - bad.length) + ' done, ' + bad.length + ' not done: ' + bad.map(function (r) { return r.error; }).join('; ') : 'Done for ' + ids.length + ' order(s).';
+      PSEL = {}; msg.textContent = bad.length ? (ids.length - bad.length) + ' done, ' + bad.length + ' not done: ' + bad.map(function (r) { return r.error; }).join('; ') : 'Done for ' + ids.length + ' order(s).';
       loadPay();
     }).catch(function (e2) { msg.className = 'hint bad'; msg.textContent = e2.message; });
   }
   document.getElementById('pa100').addEventListener('click', function () { applyPay('p100', 'Recording Rs 100'); });
   document.getElementById('pafull').addEventListener('click', function () { applyPay('full', 'Marking paid'); });
   document.getElementById('pafake').addEventListener('click', function () { applyPay('fake', 'Rejecting'); });
+  document.getElementById('padel').addEventListener('click', function () { applyPay('delete', 'Deleting'); });
   document.getElementById('pfilter').addEventListener('click', function (e) {
     var b = e.target.closest('.chip'); if (!b) return;
     PF = b.dataset.v;
