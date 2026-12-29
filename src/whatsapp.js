@@ -97,7 +97,7 @@ export function templateMessage(env, to, p, st) {
   };
 }
 
-async function log(env, order, to, ok, info) {
+export async function log(env, order, to, ok, info) {
   try {
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS wa_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, order_name TEXT, phone TEXT, ok INTEGER, info TEXT, sent_at TEXT)').run();
     await env.DB.prepare("INSERT INTO wa_messages (order_name, phone, ok, info, sent_at) VALUES (?, ?, ?, ?, datetime('now'))")

@@ -14,7 +14,7 @@ import { trackingHistory } from './history.js';
 import { customerPayment, ownerPayments } from './payments.js';
 import { ownerVisitors, saveClarityDay } from './visitors.js';
 import { ownerAbandoned } from './abandoned.js';
-import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings, sendImage } from './whatsapp.js';
+import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings, sendImage, log as waLog } from './whatsapp.js';
 import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
 const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
@@ -352,7 +352,12 @@ async function onOrderCreate(env, o) {
       const p = await orderMessageParams(env, o.order_number);
       if (p.error) throw new Error(p.error);
       await sendOrderMessage(env, orderPhone(o), { ...p, handle });
-    } catch (err) { console.error('WhatsApp', err.message); }
+    } catch (err) {
+      console.error('WhatsApp', err.message);
+      try { await waLog(env, '#' + o.order_number, orderPhone(o), false, 'Not sent: ' + String(err.message || err).slice(0, 300)); } catch {}
+    }
+  } else {
+    try { await waLog(env, '#' + o.order_number, orderPhone(o), false, 'Not sent: order messages are switched off'); } catch {}
   }
 }
 
