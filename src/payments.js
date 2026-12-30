@@ -47,7 +47,18 @@ export async function customerPayment(request, env, gql) {
     const h = new URL(request.url).searchParams.get('h') || '';
     if (!HANDLE.test(h)) return reply(request, { error: 'This tracking link is not valid.' }, 400);
     const row = await env.DB.prepare('SELECT kind, status, created_at FROM payments WHERE handle = ?').bind(h).first();
-    return reply(request, row ? { state: row.status, kind: row.kind, at: row.created_at } : { state: 'none' });
+    const out = row ? { state: row.status, kind: row.kind, at: row.created_at } : { state: 'none' };
+    // order amounts for the "remaining" and "free delivery" lines on the tracking page
+    try {
+      const t = await tracker(env, gql, h);
+      if (t) {
+        const o = await gql(env, `query($q: String!) { orders(first: 1, query: $q) { nodes { name
+            totalPriceSet { shopMoney { amount } } totalShippingPriceSet { shopMoney { amount } } } } }`, { q: `name:${t.order}` });
+        const n = o.orders.nodes.find((x) => x.name === t.order);
+        if (n) out.amounts = { total: Number(n.totalPriceSet.shopMoney.amount), shipping: Number(n.totalShippingPriceSet.shopMoney.amount) };
+      }
+    } catch {}
+    return reply(request, out);
   }
   if (request.method !== 'POST') return reply(request, { error: 'Not allowed' }, 405);
 
@@ -176,7 +187,7 @@ export async function ownerPayments(request, env, gql, url, json) {
           await gql(env, `mutation($h: MetaobjectHandleInput!, $m: MetaobjectUpsertInput!) { metaobjectUpsert(handle: $h, metaobject: $m) { userErrors { message } } }`,
             { h: { type: 'order_tracker', handle: row.handle }, m: { fields: [{ key: 'status', value: 'Confirmed' }] } });
           await gql(env, `mutation($id: ID!, $t: [String!]!) { tagsAdd(id: $id, tags: $t) { userErrors { message } } }`,
-            { id: gid, t: [action === 'p100' ? 'advance-100' : 'paid-in-full'] });
+            { id: gid, t: action === 'p100' ? ['advance-100'] : (row.kind === 'full' ? ['paid-in-full', 'free-delivery'] : ['paid-in-full']) });
         } else if (action === 'fake') {
           if (row.status !== 'waiting') throw new Error('Only waiting screenshots can be rejected');
           await gql(env, `mutation($id: ID!, $t: [String!]!) { tagsAdd(id: $id, tags: $t) { userErrors { message } } }`, { id: gid, t: ['payment-rejected'] });
