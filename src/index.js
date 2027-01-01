@@ -14,7 +14,7 @@ import { trackingHistory } from './history.js';
 import { customerPayment, ownerPayments } from './payments.js';
 import { ownerVisitors, saveClarityDay } from './visitors.js';
 import { ownerAbandoned } from './abandoned.js';
-import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings, sendImage, log as waLog } from './whatsapp.js';
+import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings, sendImage, log as waLog, waStatusWebhook } from './whatsapp.js';
 import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
 const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
@@ -27,6 +27,7 @@ export default {
       if (url.pathname === '/auth') return await startAuth(url, env);
       if (url.pathname === '/auth/callback') return await finishAuth(url, env);
       if (url.pathname === '/webhooks' && request.method === 'POST') return await webhook(request, env);
+      if (url.pathname === '/wa/webhook') return await waStatusWebhook(request, env, url);
       if (url.pathname === '/track/payment') {
         try { return await customerPayment(request, env, gql); } catch (err) {
           console.error(err);

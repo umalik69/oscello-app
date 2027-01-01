@@ -97,12 +97,70 @@ export function templateMessage(env, to, p, st) {
   };
 }
 
-export async function log(env, order, to, ok, info) {
+export async function log(env, order, to, ok, info, wamid) {
   try {
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS wa_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, order_name TEXT, phone TEXT, ok INTEGER, info TEXT, sent_at TEXT)').run();
-    await env.DB.prepare("INSERT INTO wa_messages (order_name, phone, ok, info, sent_at) VALUES (?, ?, ?, ?, datetime('now'))")
-      .bind(order, to, ok ? 1 : 0, String(info).slice(0, 300)).run();
+    await addStatusColumns(env);
+    await env.DB.prepare("INSERT INTO wa_messages (order_name, phone, ok, info, sent_at, wamid) VALUES (?, ?, ?, ?, datetime('now'), ?)")
+      .bind(order, to, ok ? 1 : 0, String(info).slice(0, 300), wamid || null).run();
   } catch (e) { console.error('wa log', e.message); }
+}
+
+async function addStatusColumns(env) {
+  for (const col of ['wamid TEXT', 'status TEXT']) {
+    try { await env.DB.prepare(`ALTER TABLE wa_messages ADD COLUMN ${col}`).run(); } catch {}
+  }
+}
+
+// Meta's delivery reports. Meta first says "accepted" (that is our "Order message sent"),
+// then later sends sent / delivered / read, or failed with the reason. Without these we cannot see a dropped message.
+// Needs WA_VERIFY_TOKEN and WA_APP_SECRET (Cloudflare secrets) and this URL set as the webhook in the Meta app.
+const RANK = { sent: 1, delivered: 2, read: 3 };
+export async function waStatusWebhook(request, env, url) {
+  if (request.method === 'GET') {
+    const p = url.searchParams;
+    if (env.WA_VERIFY_TOKEN && p.get('hub.mode') === 'subscribe' && p.get('hub.verify_token') === env.WA_VERIFY_TOKEN) {
+      return new Response(p.get('hub.challenge') || '', { status: 200 });
+    }
+    return new Response('Forbidden', { status: 403 });
+  }
+  if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  const raw = await request.text();
+  if (!env.WA_APP_SECRET || !(await metaSignatureOk(raw, request.headers.get('x-hub-signature-256'), env.WA_APP_SECRET))) {
+    return new Response('Bad signature', { status: 401 });
+  }
+  let body; try { body = JSON.parse(raw); } catch { return new Response('ok'); }
+  await addStatusColumns(env);
+  for (const entry of body.entry || []) {
+    for (const ch of entry.changes || []) {
+      for (const st of (ch.value && ch.value.statuses) || []) {
+        if (!st.id || !st.status) continue;
+        const row = await env.DB.prepare('SELECT id, status FROM wa_messages WHERE wamid = ?').bind(st.id).first();
+        if (!row) continue;
+        if (st.status === 'failed') {
+          const e = (st.errors || [])[0] || {};
+          const why = [e.code, e.title, e.error_data && e.error_data.details].filter(Boolean).join(' · ');
+          await env.DB.prepare('UPDATE wa_messages SET ok = 0, status = ?, info = ? WHERE id = ?')
+            .bind('failed', ('Not delivered: ' + (why || 'Meta gave no reason')).slice(0, 300), row.id).run();
+        } else if (RANK[st.status] && row.status !== 'failed' && RANK[st.status] > (RANK[row.status] || 0)) {
+          const label = { sent: 'Sent, not delivered yet', delivered: 'Delivered', read: 'Delivered and read' }[st.status];
+          await env.DB.prepare('UPDATE wa_messages SET status = ?, info = ? WHERE id = ?').bind(st.status, label, row.id).run();
+        }
+      }
+    }
+  }
+  return new Response('ok');
+}
+
+export async function metaSignatureOk(raw, header, secret) {
+  if (!header || !header.startsWith('sha256=')) return false;
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(raw)));
+  const hex = [...sig].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const got = header.slice(7).toLowerCase();
+  if (got.length !== hex.length) return false;
+  let diff = 0; for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
 }
 
 export async function sendOrderMessage(env, phone, p) {
@@ -116,13 +174,14 @@ export async function sendOrderMessage(env, phone, p) {
   const j = await res.json().catch(() => ({}));
   const ok = res.ok && j.messages && j.messages[0];
   const info = ok ? 'Order message sent' : `error ${res.status}: ${(j.error && (j.error.error_user_msg || j.error.message)) || 'unknown'}`;
-  await log(env, `${p.order}${p.firstName ? ' · ' + p.firstName : ''}`, to, ok, info);
+  await log(env, `${p.order}${p.firstName ? ' · ' + p.firstName : ''}`, to, ok, info, ok ? j.messages[0].id : null);
   return ok ? { ok: true } : { ok: false, error: info };
 }
 
 export async function lastMessages(env) {
   try {
-    const r = await env.DB.prepare('SELECT order_name, phone, ok, info, sent_at FROM wa_messages ORDER BY id DESC LIMIT 20').all();
+    await addStatusColumns(env);
+    const r = await env.DB.prepare('SELECT order_name, phone, ok, info, sent_at, status FROM wa_messages ORDER BY id DESC LIMIT 20').all();
     return r.results || [];
   } catch { return []; }
 }
