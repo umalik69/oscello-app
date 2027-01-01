@@ -335,7 +335,7 @@ export function voucherPage(session) {
     </div>
     <p class="hint" id="pmsg" hidden></p>
     <div id="plist" class="empty">Loading…</div>
-    <p class="note" style="margin-top:12px">“Rs 100 received” records a Rs 100 payment on the order in Shopify, so the courier collects Rs 100 less. “Full amount paid” marks the order paid (courier collects Rs 0). Both move the customer's tracking page to Confirmed.</p>
+    <p class="note" style="margin-top:12px">“Rs 100 received” adds a note to the order in Shopify with the amount the courier should collect (total minus Rs 100). Use that amount when you book the parcel. “Full amount paid” marks the order paid (courier collects Rs 0). Both move the customer's tracking page to Confirmed.</p>
   </div>
   <div class="pmodal" id="pmodal" hidden><div class="pmbox"><button type="button" class="pmx" id="pmx" aria-label="Close">×</button><img id="pmimg" alt="Payment screenshot"></div></div>
 </section>

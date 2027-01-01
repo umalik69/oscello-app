@@ -177,9 +177,16 @@ export async function ownerPayments(request, env, gql, url, json) {
         if (action === 'p100' || action === 'full') {
           if (row.status === 'p100' || row.status === 'full') throw new Error('Already confirmed');
           if (action === 'p100') {
-            const r = await gql(env, `mutation($id: ID!, $a: MoneyInput!) { orderCreateManualPayment(id: $id, amount: $a, paymentMethodName: "Easypaisa advance") { userErrors { message } } }`,
-              { id: gid, a: { amount: '100', currencyCode: 'PKR' } });
-            const e = r.orderCreateManualPayment.userErrors; if (e.length) throw new Error(e.map((x) => x.message).join('; '));
+            // Shopify only lets Plus stores record a part payment through the API, so the advance goes in the order note
+            // (with the amount the courier should collect) and the advance-100 tag instead.
+            const o = (await gql(env, `query($id: ID!) { order(id: $id) { note totalOutstandingSet { shopMoney { amount } } } }`, { id: gid })).order;
+            const due = Math.max(0, Math.round(Number(o.totalOutstandingSet.shopMoney.amount)) - 100);
+            const line = `Rs 100 advance received by Easypaisa / NayaPay. Courier collects Rs ${due}.`;
+            if (!(o.note || '').includes('Rs 100 advance received')) {
+              const r = await gql(env, `mutation($i: OrderInput!) { orderUpdate(input: $i) { userErrors { message } } }`,
+                { i: { id: gid, note: o.note ? `${o.note}\n${line}` : line } });
+              const e = r.orderUpdate.userErrors; if (e.length) throw new Error(e.map((x) => x.message).join('; '));
+            }
           } else {
             const r = await gql(env, `mutation($i: OrderMarkAsPaidInput!) { orderMarkAsPaid(input: $i) { userErrors { message } } }`, { i: { id: gid } });
             const e = r.orderMarkAsPaid.userErrors; if (e.length) throw new Error(e.map((x) => x.message).join('; '));

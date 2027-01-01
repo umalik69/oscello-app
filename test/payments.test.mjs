@@ -44,7 +44,8 @@ test('customer uploads a screenshot; owner confirms Rs 100', async () => {
     if (query.includes('metaobjectByHandle')) data = { metaobjectByHandle: { status: { value: 'Confirmation pending' }, order: { value: '#8479' } } };
     else if (query.includes('orders(first: 1')) data = { orders: { nodes: [{ id: 'gid://shopify/Order/9', name: '#8479' }] } };
     else if (query.includes('orders(first: 25')) data = { orders: { nodes: [{ name: '#8479', customer: { firstName: 'Mushtaq' }, shippingAddress: { city: 'Buner' }, totalPriceSet: { shopMoney: { amount: '999.0' } }, totalOutstandingSet: { shopMoney: { amount: '999.0' } }, displayFinancialStatus: 'PENDING' }] } };
-    else if (query.includes('orderCreateManualPayment')) data = { orderCreateManualPayment: { userErrors: [] } };
+    else if (query.includes('order(id: $id) { note')) data = { order: { note: 'Call before delivery', totalOutstandingSet: { shopMoney: { amount: '999.0' } } } };
+    else if (query.includes('orderUpdate')) data = { orderUpdate: { userErrors: [] } };
     else if (query.includes('tagsAdd')) data = { tagsAdd: { userErrors: [] } };
     else data = { metaobjectUpsert: { userErrors: [] } };
     return new Response(JSON.stringify({ data }));
@@ -64,7 +65,7 @@ test('payments are owner-only', async () => {
   assert.equal(r.status, 401);
 });
 
-test('owner lists and confirms Rs 100 (manual payment + Confirmed)', async () => {
+test('owner lists and confirms Rs 100 (order note + Confirmed)', async () => {
   const { makeSession } = await import('../src/lib.js');
   const DB = fakeDB();
   DB.rows.push({ id: 1, handle: 'osc-8479-35e37210', order_name: '#8479', kind: '100', note: '', img: IMG, img_hash: 'h1', status: 'waiting', uploads: 1, created_at: 'x', updated_at: 'x' });
@@ -76,7 +77,8 @@ test('owner lists and confirms Rs 100 (manual payment + Confirmed)', async () =>
     let data;
     if (query.includes('orders(first: 1')) data = { orders: { nodes: [{ id: 'gid://shopify/Order/9', name: variables.q.slice(5) }] } };
     else if (query.includes('orders(first: 25')) data = { orders: { nodes: [{ name: '#8479', customer: { firstName: 'Mushtaq' }, shippingAddress: { city: 'Buner' }, totalPriceSet: { shopMoney: { amount: '999.0' } }, totalOutstandingSet: { shopMoney: { amount: '999.0' } }, displayFinancialStatus: 'PENDING' }] } };
-    else if (query.includes('orderCreateManualPayment')) data = { orderCreateManualPayment: { userErrors: [] } };
+    else if (query.includes('order(id: $id) { note')) data = { order: { note: 'Call before delivery', totalOutstandingSet: { shopMoney: { amount: '999.0' } } } };
+    else if (query.includes('orderUpdate')) data = { orderUpdate: { userErrors: [] } };
     else if (query.includes('tagsAdd')) data = { tagsAdd: { userErrors: [] } };
     else data = { metaobjectUpsert: { userErrors: [] } };
     return new Response(JSON.stringify({ data }));
@@ -89,8 +91,9 @@ test('owner lists and confirms Rs 100 (manual payment + Confirmed)', async () =>
   assert.equal(list.rows.find((r) => r.id === 1).due, 999);
   const ap = await (await worker.fetch(new Request('https://w.dev/api/payments/apply', { method: 'POST', headers: { 'x-osc-session': S }, body: JSON.stringify({ ids: [1], action: 'p100' }) }), env)).json();
   assert.ok(ap.results[0].ok, JSON.stringify(ap));
-  const mp = calls.find((c) => c.query.includes('orderCreateManualPayment'));
-  assert.equal(mp.variables.a.amount, '100');
+  assert.ok(!calls.some((c) => c.query.includes('orderCreateManualPayment')));
+  const up = calls.find((c) => c.query.includes('orderUpdate'));
+  assert.equal(up.variables.i.note, 'Call before delivery\nRs 100 advance received by Easypaisa / NayaPay. Courier collects Rs 899.');
   assert.ok(calls.some((c) => c.query.includes('metaobjectUpsert') && c.variables.m.fields[0].value === 'Confirmed'));
   assert.equal(DB.rows[0].status, 'p100');
 });
