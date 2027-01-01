@@ -475,7 +475,8 @@ export function voucherPage(session) {
     </div>
     <div class="card"><h2>Last messages</h2>
       <p class="note" style="margin:-6px 0 10px">Every new order gets the <b>order_tracking_link</b> message from the official WhatsApp API.</p>
-      <p id="wahooks" class="note" style="margin:0 0 8px"></p>
+      <p id="wahooks" class="note" style="margin:0 0 6px"></p>
+      <p class="note" style="margin:0 0 10px"><button type="button" class="go small" id="wasub">Connect delivery reports</button> <span id="wasubmsg"></span></p>
       <div id="walog" class="empty">Loading…</div>
     </div>
   </div>
@@ -591,6 +592,14 @@ export function voucherPage(session) {
     });
   }
   api('/api/status').then(showStatus).catch(function (e2) { document.getElementById('stat').textContent = e2.message; });
+  (function () {
+    var b = document.getElementById('wasub'), m = document.getElementById('wasubmsg');
+    if (!b) return;
+    function show(j) { m.textContent = j.error ? j.error : ((j.done && j.done !== 'ok' ? 'Not done: ' + j.done + '. ' : (j.done === 'ok' ? 'Done. ' : '')) + 'Apps getting WhatsApp updates: ' + (j.apps.length ? j.apps.join(', ') : 'none')); }
+    api('/api/wa-subscribe').then(show).catch(function (e) { m.textContent = e.message; });
+    b.onclick = function () { b.disabled = true; m.textContent = 'Connecting…';
+      api('/api/wa-subscribe', { method: 'POST' }).then(show).catch(function (e) { m.textContent = e.message; }).then(function () { b.disabled = false; }); };
+  })();
   document.getElementById('pxbtn').addEventListener('click', function () {
     var out = document.getElementById('pxout'), cn = document.getElementById('cn').value.trim();
     if (!cn) return; out.hidden = false; out.textContent = 'Asking PostEx…';

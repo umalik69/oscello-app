@@ -127,6 +127,23 @@ async function adminApi(request, env, url) {
       const d = await gql(env, '{ webhookSubscriptions(first: 20) { nodes { topic } } }');
       return json({ errors, webhooks: d.webhookSubscriptions.nodes.map((n) => n.topic) });
     }
+    if (url.pathname === '/api/wa-subscribe') {
+      // Meta sends real delivery reports only if the WhatsApp Business Account is subscribed to this app.
+      if (!env.WA_TOKEN || !env.WA_BUSINESS_ACCOUNT_ID) return json({ error: 'WA_TOKEN or WA_BUSINESS_ACCOUNT_ID is missing.' }, 400);
+      const base = `https://graph.facebook.com/${env.WA_API_VERSION || 'v23.0'}/${env.WA_BUSINESS_ACCOUNT_ID}/subscribed_apps`;
+      const h = { authorization: `Bearer ${env.WA_TOKEN}` };
+      let done = null;
+      if (request.method === 'POST') {
+        const r = await fetch(base, { method: 'POST', headers: h });
+        const jr = await r.json().catch(() => ({}));
+        done = r.ok && jr.success ? 'ok' : ((jr.error && (jr.error.error_user_msg || jr.error.message)) || `error ${r.status}`);
+      }
+      const g = await fetch(base, { headers: h });
+      const jg = await g.json().catch(() => ({}));
+      if (!g.ok) return json({ error: (jg.error && jg.error.message) || `Meta error ${g.status}`, done });
+      const apps = (jg.data || []).map((a) => (a.whatsapp_business_api_data && a.whatsapp_business_api_data.name) || a.name || a.id || 'app');
+      return json({ apps, done });
+    }
     if (url.pathname === '/api/wa-test' && request.method === 'POST') {
       if (!env.WA_TOKEN) return json({ error: 'Add WA_TOKEN in Cloudflare (Settings → Variables and Secrets) first.' }, 400);
       if (!env.WA_TEMPLATE) return json({ error: 'The WhatsApp template name is not set yet.' }, 400);
