@@ -34,12 +34,12 @@ function Extension() {
         <s-text>Your order is placed. We start packing once the Rs {ADVANCE} advance arrives.</s-text>
 
         <s-stack gap="small-200">
-          <s-text type="strong">1. Send Rs {ADVANCE} by Easypaisa</s-text>
+          <s-text type="strong">1. Send Rs {ADVANCE} by Easypaisa / NayaPay</s-text>
           <s-box border="base" borderRadius="base" padding="small-100" background="base">
             <s-stack direction="inline" gap="base" alignItems="center" justifyContent="space-between">
               <s-stack gap="none">
                 <s-text type="strong">{EASYPAISA_NUMBER}</s-text>
-                <s-text color="subdued">{EASYPAISA_NAME} · Easypaisa</s-text>
+                <s-text color="subdued">{EASYPAISA_NAME} · Easypaisa / NayaPay</s-text>
               </s-stack>
               <s-button variant="secondary" command="--copy" commandFor="osc-easypaisa">Copy</s-button>
             </s-stack>
@@ -57,7 +57,7 @@ function Extension() {
         <s-button variant="primary" href={trackUrl} target="_blank">Upload screenshot &amp; track order</s-button>
 
         <s-banner tone="warning">
-          This number is only for Easypaisa payments. Please don't call or WhatsApp it. For help, WhatsApp us on {HELP_WHATSAPP}.
+          This number is only for Easypaisa / NayaPay payments. Please don't call or WhatsApp it. For help, WhatsApp us on {HELP_WHATSAPP}.
         </s-banner>
       </s-stack>
     </s-box>
