@@ -475,6 +475,7 @@ export function voucherPage(session) {
     </div>
     <div class="card"><h2>Last messages</h2>
       <p class="note" style="margin:-6px 0 10px">Every new order gets the <b>order_tracking_link</b> message from the official WhatsApp API.</p>
+      <p id="wahooks" class="note" style="margin:0 0 8px"></p>
       <div id="walog" class="empty">Loading…</div>
     </div>
   </div>
@@ -570,6 +571,13 @@ export function voucherPage(session) {
       '<p class="grp">Couriers</p>' +
       row('PostEx live status', j.postex !== false, j.postex !== false ? 'Connected' : 'Token missing') +
       row('Daraz DEX updates', true, 'Through Shopify');
+    var hk = document.getElementById('wahooks');
+    if (hk && j.wa) {
+      var rp = j.wa.reports || {}, hs = j.wa.hooks || [];
+      var miss = [!rp.secret && 'WA_APP_SECRET', !rp.token && 'WA_VERIFY_TOKEN'].filter(Boolean);
+      hk.textContent = 'Delivery reports from Meta: ' + (miss.length ? 'missing ' + miss.join(' and ') + ' in Cloudflare. ' : '') +
+        (hs.length ? hs.map(function (h) { return pkTime(h.at) + ' · ' + h.what; }).join(' | ') : 'nothing received from Meta yet.');
+    }
     var log = document.getElementById('walog'), last = (j.wa && j.wa.last) || [];
     if (!last.length) { log.textContent = 'No messages sent yet.'; }
     else {

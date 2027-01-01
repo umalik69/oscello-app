@@ -120,16 +120,22 @@ export async function waStatusWebhook(request, env, url) {
   if (request.method === 'GET') {
     const p = url.searchParams;
     if (env.WA_VERIFY_TOKEN && p.get('hub.mode') === 'subscribe' && p.get('hub.verify_token') === env.WA_VERIFY_TOKEN) {
+      await hookSeen(env, 'Meta verified the webhook');
       return new Response(p.get('hub.challenge') || '', { status: 200 });
     }
+    if (p.get('hub.mode')) await hookSeen(env, env.WA_VERIFY_TOKEN ? 'Verify refused: token does not match WA_VERIFY_TOKEN' : 'Verify refused: WA_VERIFY_TOKEN is not set in Cloudflare');
     return new Response('Forbidden', { status: 403 });
   }
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
   const raw = await request.text();
-  if (!env.WA_APP_SECRET || !(await metaSignatureOk(raw, request.headers.get('x-hub-signature-256'), env.WA_APP_SECRET))) {
+  if (!env.WA_APP_SECRET) { await hookSeen(env, 'Refused: WA_APP_SECRET is not set in Cloudflare'); return new Response('No secret', { status: 401 }); }
+  if (!(await metaSignatureOk(raw, request.headers.get('x-hub-signature-256'), env.WA_APP_SECRET))) {
+    await hookSeen(env, 'Refused: signature did not match. WA_APP_SECRET must be the App secret of the same Meta app');
     return new Response('Bad signature', { status: 401 });
   }
   let body; try { body = JSON.parse(raw); } catch { return new Response('ok'); }
+  const n = (body.entry || []).reduce((a, e) => a + (e.changes || []).reduce((b, c) => b + ((c.value && c.value.statuses) || []).length, 0), 0);
+  await hookSeen(env, n ? `Received ${n} delivery report(s)` : 'Received (no delivery report in it)');
   await addStatusColumns(env);
   for (const entry of body.entry || []) {
     for (const ch of entry.changes || []) {
@@ -150,6 +156,23 @@ export async function waStatusWebhook(request, env, url) {
     }
   }
   return new Response('ok');
+}
+
+async function hookSeen(env, what) {
+  try {
+    if (!env.DB) return;
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS wa_hooks (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, what TEXT)').run();
+    await env.DB.prepare("INSERT INTO wa_hooks (at, what) VALUES (datetime('now'), ?)").bind(String(what).slice(0, 200)).run();
+    await env.DB.prepare('DELETE FROM wa_hooks WHERE id NOT IN (SELECT id FROM wa_hooks ORDER BY id DESC LIMIT 20)').run();
+  } catch (e) { console.error('wa hooks', e.message); }
+}
+
+export async function lastHooks(env) {
+  try {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS wa_hooks (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, what TEXT)').run();
+    const r = await env.DB.prepare('SELECT at, what FROM wa_hooks ORDER BY id DESC LIMIT 3').all();
+    return r.results || [];
+  } catch { return []; }
 }
 
 export async function metaSignatureOk(raw, header, secret) {
