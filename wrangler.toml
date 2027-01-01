@@ -17,7 +17,7 @@ WA_TEMPLATE_LANG = "en"
 WA_AUTO_SEND = "on"
 WA_API_VERSION = "v23.0"
 CLARITY_PROJECT = "zzl920af03"
-SCOPES = "read_orders,write_orders,read_customers,read_products,read_reports,read_fulfillments,read_metaobjects,write_metaobjects,read_discounts,write_discounts"
+SCOPES = "read_orders,write_orders,write_order_edits,read_customers,read_products,read_reports,read_fulfillments,read_metaobjects,write_metaobjects,read_discounts,write_discounts"
 TRACK_BASE = "https://oscello.com/pages/track/"
 # PostEx tracking API (Merchant API guide v4.1.9).
 POSTEX_TRACK_URL = "https://api.postex.pk/services/integration/api/order/v1/track-order/{cn}"

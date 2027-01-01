@@ -46,6 +46,9 @@ test('customer uploads a screenshot; owner confirms Rs 100', async () => {
     else if (query.includes('orders(first: 25')) data = { orders: { nodes: [{ name: '#8479', customer: { firstName: 'Mushtaq' }, shippingAddress: { city: 'Buner' }, totalPriceSet: { shopMoney: { amount: '999.0' } }, totalOutstandingSet: { shopMoney: { amount: '999.0' } }, displayFinancialStatus: 'PENDING' }] } };
     else if (query.includes('order(id: $id) { note')) data = { order: { note: 'Call before delivery', totalOutstandingSet: { shopMoney: { amount: '999.0' } } } };
     else if (query.includes('orderUpdate')) data = { orderUpdate: { userErrors: [] } };
+    else if (query.includes('orderEditBegin')) data = { orderEditBegin: { calculatedOrder: { id: 'co1', lineItems: { nodes: [{ id: 'l2', quantity: 2 }, { id: 'l1', quantity: 1 }] } }, userErrors: [] } };
+    else if (query.includes('orderEditAddLineItemDiscount')) data = { orderEditAddLineItemDiscount: { calculatedOrder: { totalOutstandingSet: { shopMoney: { amount: '899.0' } } }, userErrors: [] } };
+    else if (query.includes('orderEditCommit')) data = { orderEditCommit: { userErrors: [] } };
     else if (query.includes('tagsAdd')) data = { tagsAdd: { userErrors: [] } };
     else data = { metaobjectUpsert: { userErrors: [] } };
     return new Response(JSON.stringify({ data }));
@@ -79,6 +82,9 @@ test('owner lists and confirms Rs 100 (order note + Confirmed)', async () => {
     else if (query.includes('orders(first: 25')) data = { orders: { nodes: [{ name: '#8479', customer: { firstName: 'Mushtaq' }, shippingAddress: { city: 'Buner' }, totalPriceSet: { shopMoney: { amount: '999.0' } }, totalOutstandingSet: { shopMoney: { amount: '999.0' } }, displayFinancialStatus: 'PENDING' }] } };
     else if (query.includes('order(id: $id) { note')) data = { order: { note: 'Call before delivery', totalOutstandingSet: { shopMoney: { amount: '999.0' } } } };
     else if (query.includes('orderUpdate')) data = { orderUpdate: { userErrors: [] } };
+    else if (query.includes('orderEditBegin')) data = { orderEditBegin: { calculatedOrder: { id: 'co1', lineItems: { nodes: [{ id: 'l2', quantity: 2 }, { id: 'l1', quantity: 1 }] } }, userErrors: [] } };
+    else if (query.includes('orderEditAddLineItemDiscount')) data = { orderEditAddLineItemDiscount: { calculatedOrder: { totalOutstandingSet: { shopMoney: { amount: '899.0' } } }, userErrors: [] } };
+    else if (query.includes('orderEditCommit')) data = { orderEditCommit: { userErrors: [] } };
     else if (query.includes('tagsAdd')) data = { tagsAdd: { userErrors: [] } };
     else data = { metaobjectUpsert: { userErrors: [] } };
     return new Response(JSON.stringify({ data }));
@@ -93,6 +99,10 @@ test('owner lists and confirms Rs 100 (order note + Confirmed)', async () => {
   assert.ok(ap.results[0].ok, JSON.stringify(ap));
   assert.ok(!calls.some((c) => c.query.includes('orderCreateManualPayment')));
   const up = calls.find((c) => c.query.includes('orderUpdate'));
+  const disc = calls.find((c) => c.query.includes('orderEditAddLineItemDiscount'));
+  assert.equal(disc.variables.l, 'l1'); assert.equal(disc.variables.a, '100');
+  assert.ok(calls.some((c) => c.query.includes('orderEditCommit')));
+  assert.ok(!ap.results[0].warn, JSON.stringify(ap));
   assert.equal(up.variables.i.note, 'Call before delivery\nRs 100 advance received by Easypaisa / NayaPay. Courier collects Rs 899.');
   assert.ok(calls.some((c) => c.query.includes('metaobjectUpsert') && c.variables.m.fields[0].value === 'Confirmed'));
   assert.equal(DB.rows[0].status, 'p100');

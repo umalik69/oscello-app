@@ -161,6 +161,7 @@ export async function ownerPayments(request, env, gql, url, json) {
     for (const id of ids) {
       const row = await env.DB.prepare('SELECT * FROM payments WHERE id = ?').bind(id).first();
       if (!row) { results.push({ id, ok: false, error: 'Not found' }); continue; }
+      let warn = '';
       try {
         if (action === 'delete') {
           // Removes only our record of the screenshot. Payments already recorded in Shopify stay as they are.
@@ -187,6 +188,14 @@ export async function ownerPayments(request, env, gql, url, json) {
                 { i: { id: gid, note: o.note ? `${o.note}\n${line}` : line } });
               const e = r.orderUpdate.userErrors; if (e.length) throw new Error(e.map((x) => x.message).join('; '));
             }
+            // Take the Rs 100 off what the courier collects: an order edit with a Rs 100 line discount.
+            try {
+              await takeAdvanceOff(env, gql, gid, Number(o.totalOutstandingSet.shopMoney.amount));
+            } catch (err) {
+              warn = /access|scope|denied/i.test(err.message)
+                ? 'Confirmed and noted, but Shopify still shows the full amount: the app needs the write_order_edits permission (new app version + reauth).'
+                : `Confirmed and noted, but the Rs 100 could not be taken off the order: ${err.message.slice(0, 120)}`;
+            }
           } else {
             const r = await gql(env, `mutation($i: OrderMarkAsPaidInput!) { orderMarkAsPaid(input: $i) { userErrors { message } } }`, { i: { id: gid } });
             const e = r.orderMarkAsPaid.userErrors; if (e.length) throw new Error(e.map((x) => x.message).join('; '));
@@ -200,7 +209,7 @@ export async function ownerPayments(request, env, gql, url, json) {
           await gql(env, `mutation($id: ID!, $t: [String!]!) { tagsAdd(id: $id, tags: $t) { userErrors { message } } }`, { id: gid, t: ['payment-rejected'] });
         }
         await env.DB.prepare(`UPDATE payments SET status = ?, updated_at = datetime('now') WHERE id = ?`).bind(action, id).run();
-        results.push({ id, ok: true });
+        results.push(warn ? { id, ok: true, warn } : { id, ok: true });
       } catch (e) {
         results.push({ id, ok: false, error: e.message.slice(0, 200) });
       }
@@ -208,4 +217,24 @@ export async function ownerPayments(request, env, gql, url, json) {
     return json({ results });
   }
   return json({ error: 'Not found' }, 404);
+}
+
+// Shopify lets only Plus stores record a part payment through the API, so the advance is taken off the order
+// with an order edit: a Rs 100 discount on one line, named as the advance. Checked before it is saved.
+export async function takeAdvanceOff(env, gql, orderGid, outstanding) {
+  const b = (await gql(env, `mutation($id: ID!) { orderEditBegin(id: $id) { calculatedOrder { id lineItems(first: 50) { nodes { id quantity } } } userErrors { message } } }`, { id: orderGid })).orderEditBegin;
+  if (b.userErrors.length) throw new Error(b.userErrors.map((x) => x.message).join('; '));
+  const lines = b.calculatedOrder.lineItems.nodes.filter((l) => l.quantity > 0);
+  if (!lines.length) throw new Error('No items on the order');
+  const line = lines.find((l) => l.quantity === 1) || lines[0];
+  const each = line.quantity === 1 ? '100' : (100 / line.quantity).toFixed(2);
+  const d = (await gql(env, `mutation($id: ID!, $l: ID!, $a: Decimal!) { orderEditAddLineItemDiscount(id: $id, lineItemId: $l,
+    discount: { fixedValue: { amount: $a, currencyCode: PKR }, description: "Rs 100 advance paid (Easypaisa / NayaPay)" }) {
+    calculatedOrder { totalOutstandingSet { shopMoney { amount } } } userErrors { message } } }`, { id: b.calculatedOrder.id, l: line.id, a: each })).orderEditAddLineItemDiscount;
+  if (d.userErrors.length) throw new Error(d.userErrors.map((x) => x.message).join('; '));
+  const after = Number(d.calculatedOrder.totalOutstandingSet.shopMoney.amount);
+  if (Math.abs(outstanding - after - 100) > 1) throw new Error(`the edit would take off Rs ${Math.round(outstanding - after)}, not Rs 100, so it was not saved`);
+  const c = (await gql(env, `mutation($id: ID!) { orderEditCommit(id: $id, notifyCustomer: false, staffNote: "Rs 100 advance received by Easypaisa / NayaPay") { userErrors { message } } }`, { id: b.calculatedOrder.id })).orderEditCommit;
+  if (c.userErrors.length) throw new Error(c.userErrors.map((x) => x.message).join('; '));
+  return after;
 }

@@ -335,7 +335,7 @@ export function voucherPage(session) {
     </div>
     <p class="hint" id="pmsg" hidden></p>
     <div id="plist" class="empty">Loading…</div>
-    <p class="note" style="margin-top:12px">“Rs 100 received” adds a note to the order in Shopify with the amount the courier should collect (total minus Rs 100). Use that amount when you book the parcel. “Full amount paid” marks the order paid (courier collects Rs 0). Both move the customer's tracking page to Confirmed.</p>
+    <p class="note" style="margin-top:12px">“Rs 100 received” takes Rs 100 off the order in Shopify (a discount named “Rs 100 advance paid”) and adds a note, so the courier collects Rs 100 less. “Full amount paid” marks the order paid (courier collects Rs 0). Both move the customer's tracking page to Confirmed.</p>
   </div>
   <div class="pmodal" id="pmodal" hidden><div class="pmbox"><button type="button" class="pmx" id="pmx" aria-label="Close">×</button><img id="pmimg" alt="Payment screenshot"></div></div>
 </section>
@@ -680,6 +680,8 @@ export function voucherPage(session) {
       var bad = (j.results || []).filter(function (r) { return !r.ok; });
       msg.className = 'hint' + (bad.length ? ' bad' : '');
       PSEL = {}; msg.textContent = bad.length ? (ids.length - bad.length) + ' done, ' + bad.length + ' not done: ' + bad.map(function (r) { return r.error; }).join('; ') : 'Done for ' + ids.length + ' order(s).';
+      var warns = (j.results || []).filter(function (r) { return r.ok && r.warn; }).map(function (r) { return r.warn; });
+      if (warns.length) msg.textContent += ' ' + warns[0];
       loadPay();
     }).catch(function (e2) { msg.className = 'hint bad'; msg.textContent = e2.message; });
   }
