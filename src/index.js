@@ -348,6 +348,9 @@ async function onOrderCreate(env, o) {
   });
   await setOrderLink(env, o.admin_graphql_api_id, env.TRACK_BASE + handle);
   if (waReady(env) && env.WA_AUTO_SEND === 'on') {
+    // Shopify can deliver the same order webhook more than once (retries, or two subscriptions).
+    // Send the WhatsApp message only the first time we see this order.
+    if (!(await firstSendFor(env, o.name || ('#' + o.order_number)))) return;
     try {
       const p = await orderMessageParams(env, o.order_number);
       if (p.error) throw new Error(p.error);
@@ -358,6 +361,17 @@ async function onOrderCreate(env, o) {
     }
   } else {
     try { await waLog(env, '#' + o.order_number, orderPhone(o), false, 'Not sent: order messages are switched off'); } catch {}
+  }
+}
+
+async function firstSendFor(env, orderName) {
+  try {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS wa_sent (order_name TEXT PRIMARY KEY, at TEXT)').run();
+    const r = await env.DB.prepare("INSERT OR IGNORE INTO wa_sent (order_name, at) VALUES (?, datetime('now'))").bind(orderName).run();
+    return !!(r.meta && r.meta.changes);
+  } catch (e) {
+    console.error('wa_sent', e.message);
+    return true;
   }
 }
 
