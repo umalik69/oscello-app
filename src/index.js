@@ -371,7 +371,7 @@ async function onOrderCreate(env, o) {
     // Send the WhatsApp message only the first time we see this order.
     if (!(await firstSendFor(env, o.name || ('#' + o.order_number)))) return;
     try {
-      const p = await orderMessageParams(env, o.order_number);
+      const p = await orderMessageParams(env, o.order_number, o.admin_graphql_api_id);
       if (p.error) throw new Error(p.error);
       await sendOrderMessage(env, orderPhone(o), { ...p, handle });
     } catch (err) {
@@ -400,15 +400,20 @@ function money(v) {
 }
 
 // Same message as a new order gets, built from an existing order (for the test button).
-async function orderMessageParams(env, n) {
-  const num = String(n || '').replace(/\D/g, '');
-  if (!num) return { error: 'Write an order number.' };
-  const d = await gql(env, `query($q: String!) { orders(first: 1, query: $q) { nodes { name phone
-      totalPriceSet { shopMoney { amount } }
+// A brand-new order is not in Shopify's order search for a few seconds, so the webhook passes the order's ID,
+// which can be read straight away. The test button still finds orders by number.
+const ORDER_FIELDS = `name phone totalPriceSet { shopMoney { amount } }
       customer { firstName } shippingAddress { firstName phone address1 address2 city province }
-      billingAddress { phone } lineItems(first: 20) { nodes { title variantTitle quantity } } } }
-      }`, { q: `name:#${num}` });
-  const o = d.orders.nodes[0];
+      billingAddress { phone } lineItems(first: 20) { nodes { title variantTitle quantity image { url } } }`;
+async function orderMessageParams(env, n, gid) {
+  const num = String(n || '').replace(/\D/g, '');
+  let o = null;
+  if (gid) {
+    o = (await gql(env, `query($id: ID!) { order(id: $id) { ${ORDER_FIELDS} } }`, { id: gid })).order;
+  } else {
+    if (!num) return { error: 'Write an order number.' };
+    o = (await gql(env, `query($q: String!) { orders(first: 1, query: $q) { nodes { ${ORDER_FIELDS} } } }`, { q: `name:#${num}` })).orders.nodes[0];
+  }
   if (!o) return { error: `Order #${num} not found.` };
   const ship = o.shippingAddress || {};
   const phone = o.phone || ship.phone || (o.billingAddress && o.billingAddress.phone) || '';
@@ -418,20 +423,8 @@ async function orderMessageParams(env, n) {
     order: o.name, items, total: money(o.totalPriceSet.shopMoney.amount),
     address: formatAddress({ address1: ship.address1, address2: ship.address2, city: ship.city, province: ship.province }),
     handle: await trackHandle(o.name, phone),
-    image: (await orderImage(env, num)) || env.WA_FALLBACK_IMAGE || '',
+    image: firstImage(o.lineItems.nodes) || env.WA_FALLBACK_IMAGE || '',
   };
-}
-
-// Product photo is optional: if the app may not read it, the message goes without a photo.
-async function orderImage(env, num) {
-  try {
-    const d = await gql(env, `query($q: String!) { orders(first: 1, query: $q) { nodes { lineItems(first: 5) { nodes { image { url } } } } } }`, { q: `name:#${num}` });
-    const o = d.orders.nodes[0];
-    return o ? firstImage(o.lineItems.nodes) : '';
-  } catch (err) {
-    console.error('order photo', err.message.slice(0, 200));
-    return '';
-  }
 }
 
 // The first product photo in the order (variant photo first), as a JPG that WhatsApp accepts.
