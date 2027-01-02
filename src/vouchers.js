@@ -265,6 +265,8 @@ export function voucherPage(session) {
   @keyframes swr{from{opacity:0}to{opacity:1}}
   .panel.swl{animation:swl .22s ease-out}.panel.swr{animation:swr .22s ease-out}
   @media (prefers-reduced-motion: reduce){.panel.swl,.panel.swr{animation:none}}
+  .waalert{margin:12px auto 0;max-width:1100px;padding:14px 16px;border-radius:16px;background:#FDECEA;border:1px solid #F3B8B2;color:#8C1D18;font-size:14px;line-height:1.45}
+  .waalert b{display:block;font-size:15px;margin-bottom:2px}
   .dot{width:9px;height:9px;border-radius:50%;margin-top:6px}.dot.ok{background:#1B7A3A}.dot.bad{background:#B3261E}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
@@ -280,6 +282,7 @@ export function voucherPage(session) {
   </nav>
 </header>
 
+<div id="waalert" class="waalert" role="alert" hidden></div>
 <section class="panel" data-panel="home">
   <div class="hello"><h1>Assalam o Alaikum, Usama</h1><p class="note">What do you want to do today?</p></div>
   <div class="hcards">
@@ -572,6 +575,12 @@ export function voucherPage(session) {
       '<p class="grp">Couriers</p>' +
       row('PostEx live status', j.postex !== false, j.postex !== false ? 'Connected' : 'Token missing') +
       row('Daraz DEX updates', true, 'Through Shopify');
+    var al = document.getElementById('waalert');
+    if (al) {
+      var a = j.wa && j.wa.alert;
+      if (a) { al.innerHTML = '<b>WhatsApp messages are failing</b>' + esc(a.info) + ' <small>(since ' + esc(pkTime(a.at)) + '. This goes away by itself once a message is delivered again.)</small>'; al.hidden = false; }
+      else { al.hidden = true; }
+    }
     var hk = document.getElementById('wahooks');
     if (hk && j.wa) {
       var rp = j.wa.reports || {}, hs = j.wa.hooks || [];

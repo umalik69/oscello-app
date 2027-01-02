@@ -148,14 +148,44 @@ export async function waStatusWebhook(request, env, url) {
           const why = [e.code, e.title, e.error_data && e.error_data.details].filter(Boolean).join(' · ');
           await env.DB.prepare('UPDATE wa_messages SET ok = 0, status = ?, info = ? WHERE id = ?')
             .bind('failed', ('Not delivered: ' + (why || 'Meta gave no reason')).slice(0, 300), row.id).run();
+          await raiseAlert(env, e.code, e.title);
         } else if (RANK[st.status] && row.status !== 'failed' && RANK[st.status] > (RANK[row.status] || 0)) {
           const label = { sent: 'Sent, not delivered yet', delivered: 'Delivered', read: 'Delivered and read' }[st.status];
           await env.DB.prepare('UPDATE wa_messages SET status = ?, info = ? WHERE id = ?').bind(st.status, label, row.id).run();
+          if (st.status !== 'sent') await clearAlert(env);
         }
       }
     }
   }
   return new Response('ok');
+}
+
+// Problems with the WhatsApp account itself (not with one customer's number). Shown as a red banner in the Helper
+// until a later message is delivered again.
+const ACCOUNT_CODES = {
+  131042: 'Meta billing problem: a WhatsApp bill is unpaid or the card was declined. Pay it in business.facebook.com → Billing & payments (WhatsApp).',
+  131031: 'The WhatsApp business account is locked by Meta. Check WhatsApp Manager for the reason.',
+  131048: 'Meta is limiting our messages because too many were reported or blocked.',
+  368: 'Meta has temporarily restricted the WhatsApp account. Check WhatsApp Manager.',
+  131045: 'The WhatsApp number is not registered properly. Check the phone number in WhatsApp Manager.',
+};
+export async function raiseAlert(env, code, detail) {
+  const why = ACCOUNT_CODES[Number(code)];
+  if (!why) return;
+  try {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS wa_alert (id INTEGER PRIMARY KEY, code INTEGER, info TEXT, at TEXT)').run();
+    await env.DB.prepare("INSERT OR REPLACE INTO wa_alert (id, code, info, at) VALUES (1, ?, ?, datetime('now'))")
+      .bind(Number(code), (why + (detail ? ` (Meta: ${detail})` : '')).slice(0, 300)).run();
+  } catch (e) { console.error('wa alert', e.message); }
+}
+async function clearAlert(env) {
+  try { await env.DB.prepare('DELETE FROM wa_alert').run(); } catch {}
+}
+export async function currentAlert(env) {
+  try {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS wa_alert (id INTEGER PRIMARY KEY, code INTEGER, info TEXT, at TEXT)').run();
+    return (await env.DB.prepare('SELECT code, info, at FROM wa_alert WHERE id = 1').first()) || null;
+  } catch { return null; }
 }
 
 async function hookSeen(env, what) {
@@ -197,6 +227,7 @@ export async function sendOrderMessage(env, phone, p) {
   const j = await res.json().catch(() => ({}));
   const ok = res.ok && j.messages && j.messages[0];
   const info = ok ? 'Order message sent' : `error ${res.status}: ${(j.error && (j.error.error_user_msg || j.error.message)) || 'unknown'}`;
+  if (!ok && j.error) await raiseAlert(env, j.error.code, j.error.message);
   await log(env, `${p.order}${p.firstName ? ' · ' + p.firstName : ''}`, to, ok, info, ok ? j.messages[0].id : null);
   return ok ? { ok: true } : { ok: false, error: info };
 }

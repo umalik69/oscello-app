@@ -14,7 +14,7 @@ import { trackingHistory } from './history.js';
 import { customerPayment, ownerPayments } from './payments.js';
 import { ownerVisitors, saveClarityDay } from './visitors.js';
 import { ownerAbandoned } from './abandoned.js';
-import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings, sendImage, log as waLog, waStatusWebhook, lastHooks } from './whatsapp.js';
+import { waReady, sendOrderMessage, lastMessages, getWaSettings, saveWaSettings, sendImage, log as waLog, waStatusWebhook, lastHooks, currentAlert } from './whatsapp.js';
 import { voucherPage, checkInput, createVoucher, listVouchers, deleteVoucher, findOrder } from './vouchers.js';
 
 const TOPICS = ['ORDERS_CREATE', 'FULFILLMENTS_CREATE', 'ORDERS_CANCELLED'];
@@ -119,7 +119,7 @@ async function adminApi(request, env, url) {
       const d = await gql(env, '{ webhookSubscriptions(first: 20) { nodes { topic } } }');
       const missing = [!env.WA_TOKEN && 'token', !env.WA_TEMPLATE && 'template'].filter(Boolean).join(' + ');
       return json({ webhooks: d.webhookSubscriptions.nodes.map((n) => n.topic), postex: !!env.POSTEX_TOKEN,
-        wa: { ready: waReady(env), auto: env.WA_AUTO_SEND === 'on', missing, last: await lastMessages(env), hooks: await lastHooks(env),
+        wa: { ready: waReady(env), auto: env.WA_AUTO_SEND === 'on', missing, last: await lastMessages(env), hooks: await lastHooks(env), alert: await currentAlert(env),
           reports: { secret: !!env.WA_APP_SECRET, token: !!env.WA_VERIFY_TOKEN } } });
     }
     if (url.pathname === '/api/webhooks' && request.method === 'POST') {
